@@ -1,0 +1,6 @@
+{
+  "success": "The operation completed successfully.",
+  "created": "The item was created successfully.",
+  "serviceAlive": "The service is alive.",
+  "serviceReady": "The service is ready to accept requests."
+}
