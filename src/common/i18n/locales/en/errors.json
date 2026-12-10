@@ -1,0 +1,23 @@
+{
+  "validationFailed": "The submitted data is invalid.",
+  "malformedRequest": "The request could not be processed.",
+  "unauthenticated": "You must sign in to do this.",
+  "forbidden": "You are not allowed to do this.",
+  "notFound": "The requested item was not found.",
+  "routeNotFound": "The requested address does not exist.",
+  "methodNotAllowed": "This request method is not allowed for this address.",
+  "conflict": "This request conflicts with the current state of the data.",
+  "payloadTooLarge": "The request is larger than the allowed size.",
+  "unsupportedMediaType": "The request content type is not supported.",
+  "rateLimited": "Too many requests. Please try again shortly.",
+  "serviceUnavailable": "The service is currently unavailable. Please try again shortly.",
+  "internalError": "A server error occurred. Please try again later.",
+  "requestRejected": "The request was rejected.",
+  "validationInvalidType": "The value has the wrong type.",
+  "validationTooSmall": "The value is below the allowed limit (minimum: {minimum}).",
+  "validationTooBig": "The value is above the allowed limit (maximum: {maximum}).",
+  "validationInvalidFormat": "The value has an invalid format.",
+  "validationInvalidValue": "The value is not allowed.",
+  "validationUnrecognizedKeys": "The request contains an unknown field.",
+  "validationInvalid": "The value is invalid."
+}

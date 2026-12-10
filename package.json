@@ -1,0 +1,36 @@
+{
+  "name": "tadaee-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend API for Tadaee: Hono on Bun, PostgreSQL with Drizzle",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/server.ts",
+    "dev:pretty": "bun --watch src/server.ts | pino-pretty",
+    "start": "bun dist/server.js",
+    "build": "bun build src/server.ts --target=bun --packages=external --outdir=dist --sourcemap=linked",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write .",
+    "check": "npm run format:check && npm run lint",
+    "check:architecture": "bun scripts/check-architecture.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:unit && npm run test:integration && npm run test:e2e",
+    "test:unit": "bun test --config=test/setup/bunfig.unit.toml test/unit",
+    "test:integration": "bun test --config=test/setup/bunfig.integration.toml test/integration",
+    "test:e2e": "bun test --config=test/setup/bunfig.e2e.toml test/e2e",
+    "ci": "npm run check && npm run check:architecture && npm run typecheck && npm run test && npm run build"
+  },
+  "dependencies": {
+    "hono": "^5.0.0",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/bun": "^1.4.5",
+    "pino-pretty": "^13.2.0",
+    "typescript": "^7.0.2"
+  }
+}
