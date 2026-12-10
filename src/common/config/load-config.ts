@@ -4,7 +4,6 @@ import type { AppConfig } from './config.types'
 
 export type EnvSource = Readonly<Record<string, string | undefined>>
 
-
 export interface SecretProvider {
   get(name: string): string | undefined
 }
@@ -21,7 +20,6 @@ function deepFreeze<T>(value: T): T {
   }
   return value
 }
-
 
 export function loadConfig(options: LoadConfigOptions = {}): AppConfig {
   const source = options.env ?? process.env

@@ -12,7 +12,6 @@ export interface AppVariables {
 
 export type AppEnv = { Variables: AppVariables }
 
-
 export function readVariables(c: Context<AppEnv>): Partial<AppVariables> {
   return c.var
 }

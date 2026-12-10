@@ -7,7 +7,6 @@ export type LogLevel = 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' |
 
 export type LogContext = Readonly<Record<string, unknown>>
 
-
 export interface Logger {
   fatal(context: LogContext, message: string): void
   error(context: LogContext, message: string): void

@@ -42,7 +42,6 @@ function describeIssue(issue: ZodIssue): IssueDescription {
   }
 }
 
-
 export function zodIssuesToDetails(issues: readonly ZodIssue[]): ErrorDetail[] {
   return issues.slice(0, MAX_DETAILS).map((issue) => {
     const description = describeIssue(issue)

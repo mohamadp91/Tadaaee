@@ -10,7 +10,6 @@ function levelFor(status: number): 'info' | 'warn' | 'error' {
   return 'info'
 }
 
-
 export function requestLogger(logger: Logger): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const requestLog = logger.child({ requestId: c.var.requestId })

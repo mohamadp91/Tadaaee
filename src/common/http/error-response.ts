@@ -28,7 +28,6 @@ export interface BuildErrorResponseOptions {
   readonly translator?: Translator
 }
 
-
 export function buildErrorResponse(
   c: Context<AppEnv>,
   error: AppError,

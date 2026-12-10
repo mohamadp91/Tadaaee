@@ -6,18 +6,18 @@ and merged. Inside a branch, work is split into small Conventional Commits that 
 roadmap order of the Backend Engineering Standard, so a reviewer can read the branch one step at
 a time.
 
-| # | Branch                       | What it delivers                                                                                                                                                                                                                                                             |
-|---|------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 1 | `infra/backend-foundation`   | Project setup and CI, configuration, logging, error handling and response envelope, i18n, HTTP foundation (request ID, security headers, CORS, limits), health endpoints, `/api/v1` composition                                                                              |
-| 2 | `infra/data-platform`        | PostgreSQL and Drizzle connection layer, migration workflow, PGlite test setup, schema conventions, database error translation, transaction and cursor-pagination helpers, Redis cache with outage policy, file-storage port with a first adapter, readiness checks wired in |
-| 3 | `feat/identity-and-access`   | Users, roles and permissions, admin sign-in with a verification code, sessions (cookie JWTs, refresh rotation and reuse detection, revocation), CSRF, rate limiting, audit log                                                                                               |
-| 4 | `feat/editorial-publishing`  | Authors and team, content model (stories and poems), categories and tags, media, editor and admin content API, publishing workflow, public read endpoints, site settings, search                                                                                             |
-| 5 | `feat/community-and-release` | Comments, ratings, moderation, OpenAPI documentation, security review and hardening, performance review, operations documentation, release checklist                                                                                                                         |
+| #   | Branch                       | What it delivers                                                                                                                                                                                                                                                             |
+| --- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `infra/backend-foundation`   | Project setup and CI, configuration, logging, error handling and response envelope, i18n, HTTP foundation (request ID, security headers, CORS, limits), health endpoints, `/api/v1` composition                                                                              |
+| 2   | `infra/data-platform`        | PostgreSQL and Drizzle connection layer, migration workflow, PGlite test setup, schema conventions, database error translation, transaction and cursor-pagination helpers, Redis cache with outage policy, file-storage port with a first adapter, readiness checks wired in |
+| 3   | `feat/identity-and-access`   | Users, roles and permissions, admin sign-in with a verification code, sessions (cookie JWTs, refresh rotation and reuse detection, revocation), CSRF, rate limiting, audit log                                                                                               |
+| 4   | `feat/editorial-publishing`  | Authors and team, content model (stories and poems), categories and tags, media, editor and admin content API, publishing workflow, public read endpoints, site settings, search                                                                                             |
+| 5   | `feat/community-and-release` | Comments, ratings, moderation, OpenAPI documentation, security review and hardening, performance review, operations documentation, release checklist                                                                                                                         |
 
 ## How the branches map to the standard and the strategy
 
 | Branch | Standard roadmap (section 20)                            | Strategy phases              |
-|--------|----------------------------------------------------------|------------------------------|
+| ------ | -------------------------------------------------------- | ---------------------------- |
 | 1      | Rows 1 to 8                                              | Foundation                   |
 | 2      | Rows 9 and 10, plus the storage abstraction (section 13) | Data platform                |
 | 3      | Rows 11 and 12                                           | Identity and access          |
@@ -30,7 +30,7 @@ The standard (section 22) forbids guessing these. Branch 1 used the defaults mar
 every one of them is a configuration value or a single file, so changing it later is cheap.
 
 | Branch | Decisions needed                                              | Branch 1 default                         |
-|--------|---------------------------------------------------------------|------------------------------------------|
+| ------ | ------------------------------------------------------------- | ---------------------------------------- |
 | 1      | Supported Bun version                                         | 1.4.5 (`.bun-version`)                   |
 | 1      | Supported locales and default locale                          | `fa` and `en`, default `fa`              |
 | 1      | API response envelope                                         | The standard's section 7.3 shape         |

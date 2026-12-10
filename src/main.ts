@@ -36,7 +36,6 @@ export interface Application {
   shutdown(): Promise<void>
 }
 
-
 export function buildApplication(options: BuildApplicationOptions = {}): Application {
   const config = loadConfig({
     ...(options.env === undefined ? {} : { env: options.env }),

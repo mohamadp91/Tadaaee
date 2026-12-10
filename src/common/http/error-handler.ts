@@ -12,7 +12,6 @@ import { presentHttpException, STATUS_BY_KIND } from './error-mapping'
 import type { HttpStatus } from './http-status'
 import { zodIssuesToDetails } from './validation'
 
-
 export type ErrorTranslator = (error: unknown) => AppError | undefined
 
 export interface ErrorHandlerDependencies {
