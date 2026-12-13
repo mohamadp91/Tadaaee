@@ -5,7 +5,6 @@ export type CacheRead<T> =
   | { readonly status: 'miss' }
   | { readonly status: 'unavailable' }
 
-
 export interface Cache {
   readonly enabled: boolean
   get<T>(key: string, schema: ZodType<T>): Promise<CacheRead<T>>

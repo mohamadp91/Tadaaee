@@ -4,7 +4,6 @@ import { generateId } from '@/common/ids'
 
 export const idColumn = () => uuid('id').primaryKey().$defaultFn(generateId)
 
-
 const instant = (name: string) =>
   timestamp(name, { withTimezone: true, precision: 3, mode: 'date' })
 
