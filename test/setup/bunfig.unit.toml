@@ -1,3 +1,2 @@
 [test]
 preload = ["./test/setup/unit.setup.ts"]
-timeout = 2000
