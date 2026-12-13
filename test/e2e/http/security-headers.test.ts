@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { buildTestApp } from '@test/helpers/build-test-app'
+import { productionEnv } from '@test/helpers/test-env'
 
 const LIVE = '/api/v1/health/live'
 
@@ -30,7 +31,7 @@ describe('security headers', () => {
 
   it('sends HSTS only in production', async () => {
     const development = buildTestApp({ env: { NODE_ENV: 'development' } })
-    const production = buildTestApp({ env: { NODE_ENV: 'production' } })
+    const production = buildTestApp({ env: productionEnv() })
 
     expect((await development.request(LIVE)).headers.get('strict-transport-security')).toBeNull()
     expect((await production.request(LIVE)).headers.get('strict-transport-security')).toContain(

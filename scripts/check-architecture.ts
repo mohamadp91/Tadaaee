@@ -11,6 +11,7 @@
  *  layer-direction     modules import only the modules they are allowed to depend on
  *  layer-unknown       every common/api module is registered in LAYER_RULES
  *  forbidden-package   framework-free layers do not import frameworks or infrastructure
+ *  model-location      *.model.ts table definitions live in a feature's infrastructure folder
  *  src-imports-test    production code never imports test code
  *  env-access          only src/common/config reads the environment
  *  process-exit        only src/server.ts terminates the process
@@ -45,8 +46,27 @@ const RESOLVE_SUFFIXES = ['', '.ts', '.json', '/index.ts'] as const
 const LAYER_RULES: Readonly<Record<string, readonly string[]>> = {
   'src/common/config': [],
   'src/common/i18n': [],
+  'src/common/ids': [],
   'src/common/logger': [],
   'src/common/errors': ['src/common/i18n'],
+  'src/common/resilience': ['src/common/logger'],
+  'src/common/pagination': ['src/common/errors'],
+  'src/common/database': [
+    'src/common/config',
+    'src/common/errors',
+    'src/common/i18n',
+    'src/common/ids',
+    'src/common/logger',
+    'src/common/pagination',
+  ],
+  'src/common/cache': ['src/common/config', 'src/common/logger', 'src/common/resilience'],
+  'src/common/storage': [
+    'src/common/config',
+    'src/common/errors',
+    'src/common/ids',
+    'src/common/logger',
+    'src/common/resilience',
+  ],
   'src/common/http': ['src/common/errors', 'src/common/i18n', 'src/common/logger'],
   'src/common/middleware': [
     'src/common/errors',
@@ -59,10 +79,15 @@ const LAYER_RULES: Readonly<Record<string, readonly string[]>> = {
 
 /** What feature modules under src/api/<feature> may import from common. */
 const API_ALLOWED_COMMON: readonly string[] = [
+  'src/common/cache',
+  'src/common/database',
   'src/common/errors',
   'src/common/http',
   'src/common/i18n',
+  'src/common/ids',
   'src/common/logger',
+  'src/common/pagination',
+  'src/common/storage',
 ]
 
 const INFRASTRUCTURE_PACKAGES = [
@@ -87,9 +112,15 @@ const FORBIDDEN_PACKAGES: ReadonlyArray<{
     reason: 'domain and application layers must not depend on frameworks or infrastructure',
   },
   {
-    paths: /^src\/common\/(errors|config|i18n|logger)\//,
+    paths:
+      /^src\/common\/(errors|config|i18n|logger|ids|resilience|pagination|database|cache|storage)\//,
     packages: ['hono'],
     reason: 'this module must stay free of the HTTP framework',
+  },
+  {
+    paths: /^src\/common\/(?!database\/)/,
+    packages: ['drizzle-orm', 'postgres', '@electric-sql/pglite'],
+    reason: 'database drivers are used only by src/common/database and by feature models',
   },
 ]
 
@@ -366,6 +397,19 @@ function check(root: string): { violations: Violation[]; fileCount: number; impo
           )
         }
       }
+    }
+
+    if (
+      file.startsWith('src/') &&
+      file.endsWith('.model.ts') &&
+      !file.includes('/infrastructure/')
+    ) {
+      report(
+        file,
+        1,
+        'model-location',
+        'table definitions (*.model.ts) belong in an infrastructure folder',
+      )
     }
 
     if (file.startsWith('src/')) {
