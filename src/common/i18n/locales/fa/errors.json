@@ -19,5 +19,6 @@
   "validationInvalidFormat": "قالب مقدار واردشده نادرست است.",
   "validationInvalidValue": "مقدار واردشده مجاز نیست.",
   "validationUnrecognizedKeys": "درخواست شامل فیلد ناشناخته است.",
-  "validationInvalid": "مقدار واردشده نامعتبر است."
+  "validationInvalid": "مقدار واردشده نامعتبر است.",
+  "invalidCursor": "شناسهٔ صفحه‌بندی نامعتبر است."
 }

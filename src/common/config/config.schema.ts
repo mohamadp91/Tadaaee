@@ -1,18 +1,10 @@
 import { z } from 'zod'
 
 import { APP_ENVIRONMENTS, type AppConfig, LOG_LEVELS } from './config.types'
-
-const wholeNumber = (min: number, max: number) =>
-  z
-    .string()
-    .regex(/^\d{1,10}$/, 'must be a whole number')
-    .transform(Number)
-    .pipe(z.number().min(min, `must be at least ${min}`).max(max, `must be at most ${max}`))
-
-const booleanFlag = z
-  .string()
-  .refine((value) => value === 'true' || value === 'false', 'must be "true" or "false"')
-  .transform((value) => value === 'true')
+import { buildDatabaseConfig, databaseEnvShape, refineDatabase } from './database.env'
+import { booleanFlag, MIB, type ReportIssue, wholeNumber } from './env-parsers'
+import { buildRedisConfig, redisEnvShape, refineRedis } from './redis.env'
+import { buildStorageConfig, refineStorage, storageEnvShape } from './storage.env'
 
 const ORIGIN_LIST_MESSAGE =
   'must be a comma-separated list of exact origins such as https://example.com (no wildcard, path, or trailing slash)'
@@ -65,8 +57,7 @@ const localeList = z.string().transform((raw, ctx) => {
   return locales
 })
 
-const MIB = 1024 * 1024
-
+/** Raw environment variables, validated and normalized. */
 export const envShape = z.object({
   NODE_ENV: z.enum(APP_ENVIRONMENTS),
   HOST: z.string().min(1).max(255).default('127.0.0.1'),
@@ -79,29 +70,28 @@ export const envShape = z.object({
   SHUTDOWN_TIMEOUT_MS: wholeNumber(1_000, 120_000).default(10_000),
   I18N_LOCALES: localeList.default(['fa', 'en']),
   I18N_DEFAULT_LOCALE: localeTag.default('fa'),
+  ...databaseEnvShape,
+  ...redisEnvShape,
+  ...storageEnvShape,
 })
 
 export const CONFIG_ENV_NAMES: readonly string[] = Object.keys(envShape.shape)
 
 export const envSchema = envShape
   .superRefine((env, ctx) => {
+    const report: ReportIssue = (variable, message) =>
+      ctx.addIssue({ code: 'custom', path: [variable], message })
+
     if (!env.I18N_LOCALES.includes(env.I18N_DEFAULT_LOCALE)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['I18N_DEFAULT_LOCALE'],
-        message: 'must be one of the locales listed in I18N_LOCALES',
-      })
+      report('I18N_DEFAULT_LOCALE', 'must be one of the locales listed in I18N_LOCALES')
     }
     if (env.NODE_ENV === 'production') {
       const insecure = env.CORS_ALLOWED_ORIGINS.some((origin) => !origin.startsWith('https://'))
-      if (insecure) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['CORS_ALLOWED_ORIGINS'],
-          message: 'must contain only https origins in production',
-        })
-      }
+      if (insecure) report('CORS_ALLOWED_ORIGINS', 'must contain only https origins in production')
     }
+    refineDatabase(env, report)
+    refineRedis(env, report)
+    refineStorage(env, report)
   })
   .transform(
     (env): AppConfig => ({
@@ -117,5 +107,8 @@ export const envSchema = envShape
       },
       logging: { level: env.LOG_LEVEL },
       i18n: { locales: env.I18N_LOCALES, defaultLocale: env.I18N_DEFAULT_LOCALE },
+      database: buildDatabaseConfig(env),
+      redis: buildRedisConfig(env),
+      storage: buildStorageConfig(env),
     }),
   )

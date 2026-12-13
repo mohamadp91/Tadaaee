@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const SERVER_ENTRY = resolve(import.meta.dir, '../../src/server.ts')
+const MIGRATE_ENTRY = resolve(import.meta.dir, '../../scripts/db-migrate.ts')
 const WAIT_DEADLINE_MS = 10_000
 
 export interface ProcessResult {
@@ -25,9 +26,9 @@ export interface RunningServer {
  * temporary folder so a developer's local .env file can never leak into a test, and the
  * child gets exactly the environment passed here.
  */
-function launch(env: Record<string, string>) {
+function launch(env: Record<string, string>, entry = SERVER_ENTRY, args: string[] = []) {
   const cwd = mkdtempSync(join(tmpdir(), 'tadaee-server-'))
-  const child = Bun.spawn([process.execPath, SERVER_ENTRY], {
+  const child = Bun.spawn([process.execPath, entry, ...args], {
     cwd,
     env,
     stdout: 'pipe',
@@ -86,8 +87,24 @@ export async function startServer(env: Record<string, string>): Promise<RunningS
 }
 
 /** Runs the server expecting it to exit by itself, for example on invalid configuration. */
-export async function runServerToExit(env: Record<string, string>): Promise<ProcessResult> {
-  const { child, cleanup } = launch(env)
+export function runServerToExit(env: Record<string, string>): Promise<ProcessResult> {
+  return runToExit(SERVER_ENTRY, env, [])
+}
+
+/** Runs the migration command and waits for it to finish. */
+export function runMigrateToExit(
+  env: Record<string, string>,
+  args: string[],
+): Promise<ProcessResult> {
+  return runToExit(MIGRATE_ENTRY, env, args)
+}
+
+async function runToExit(
+  entry: string,
+  env: Record<string, string>,
+  args: string[],
+): Promise<ProcessResult> {
+  const { child, cleanup } = launch(env, entry, args)
   let stdout = ''
   let stderr = ''
   const pending = [

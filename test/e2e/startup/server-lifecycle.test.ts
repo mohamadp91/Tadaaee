@@ -4,7 +4,13 @@ import { builtInCatalogs } from '@/common/i18n'
 import { type Envelope, readJson } from '@test/helpers/http'
 import { type RunningServer, startServer } from '@test/helpers/spawn-server'
 
-const baseEnv = { NODE_ENV: 'development', HOST: '127.0.0.1', PORT: '0', LOG_LEVEL: 'info' }
+const baseEnv = {
+  NODE_ENV: 'development',
+  HOST: '127.0.0.1',
+  PORT: '0',
+  LOG_LEVEL: 'info',
+  DB_ENGINE: 'pglite',
+}
 const running: RunningServer[] = []
 
 async function start(env: Record<string, string> = {}): Promise<RunningServer> {

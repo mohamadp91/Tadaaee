@@ -199,6 +199,71 @@ describe('architecture check', () => {
     expect(result.exitCode).toBe(0)
   })
 
+  describe('data modules', () => {
+    const barrel = (name: string, exportName: string) => ({
+      [`src/common/${name}/index.ts`]: `export { ${exportName} } from './${name}'\n`,
+      [`src/common/${name}/${name}.ts`]: `export const ${exportName} = 1\n`,
+    })
+
+    it('keeps table definitions in a feature infrastructure folder', async () => {
+      const wrong = await runCheck({
+        'src/api/users/domain/user.model.ts': 'export const user = 1\n',
+      })
+      const right = await runCheck({
+        'src/api/users/infrastructure/user.model.ts': 'export const user = 1\n',
+      })
+
+      expect(wrong.stderr).toContain('[model-location]')
+      expect(right.exitCode).toBe(0)
+    })
+
+    it('lets only the database module import database drivers', async () => {
+      const outside = await runCheck({
+        ...barrel('cache', 'cache'),
+        'src/common/cache/driver.ts': "import { sql } from 'drizzle-orm'\n\nexport const s = sql\n",
+      })
+      const inside = await runCheck({
+        ...barrel('database', 'database'),
+        'src/common/database/driver.ts':
+          "import { sql } from 'drizzle-orm'\n\nexport const s = sql\n",
+      })
+
+      expect(outside.stderr).toContain('[forbidden-package]')
+      expect(inside.exitCode).toBe(0)
+    })
+
+    it.each([
+      ['cache importing the database', 'cache', 'database'],
+      ['the database importing the cache', 'database', 'cache'],
+      ['storage importing the database', 'storage', 'database'],
+      ['storage importing the cache', 'storage', 'cache'],
+      ['pagination importing the database', 'pagination', 'database'],
+    ])('rejects %s', async (_label, from, to) => {
+      const result = await runCheck({
+        ...barrel(from, from),
+        ...barrel(to, to),
+        [`src/common/${from}/uses-${to}.ts`]: `import { ${to} } from '@/common/${to}'\n\nexport const u = ${to}\n`,
+      })
+
+      expect(result.stderr).toContain('[layer-direction]')
+    })
+
+    it('lets a feature use the data modules but not config or resilience', async () => {
+      const feature = (module: string) => ({
+        ...barrel(module, module),
+        'src/api/users/index.ts': "export { users } from './users'\n",
+        'src/api/users/users.ts': `import { ${module} } from '@/common/${module}'\n\nexport const users = ${module}\n`,
+      })
+
+      for (const allowed of ['database', 'cache', 'storage', 'pagination', 'ids']) {
+        expect((await runCheck(feature(allowed))).exitCode).toBe(0)
+      }
+      for (const forbidden of ['config', 'resilience']) {
+        expect((await runCheck(feature(forbidden))).stderr).toContain('[layer-direction]')
+      }
+    })
+  })
+
   it('reports every violation in one run, with file and line', async () => {
     const result = await runCheck({
       'src/common/errors/a.ts': "import { ok } from '@/common/http'\n\nexport const a = ok\n",

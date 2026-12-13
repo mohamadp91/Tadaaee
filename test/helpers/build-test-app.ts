@@ -1,7 +1,8 @@
 import { type Application, buildApplication, type BuildApplicationOptions } from '@/main'
 
 import { type CapturedLogs, captureLogs } from './capture-logs'
-import { fakeVendorTranslator, createTestModule } from './test-routes'
+import { createFakeDatabase } from './fake-database'
+import { createTestModule, fakeVendorTranslator } from './test-routes'
 import { type TestEnv, testEnv } from './test-env'
 
 export interface TestAppOptions extends Omit<BuildApplicationOptions, 'env' | 'logger'> {
@@ -23,6 +24,7 @@ export function buildTestApp(options: TestAppOptions = {}): TestApp {
     ...options,
     env: testEnv(options.env),
     logger: logs.logger,
+    database: options.database ?? createFakeDatabase(),
     modules: [createTestModule(), ...(options.modules ?? [])],
     errorTranslators: [fakeVendorTranslator, ...(options.errorTranslators ?? [])],
   })

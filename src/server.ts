@@ -19,6 +19,14 @@ function startApplication(): Application {
 const application = startApplication()
 const { app, config, logger } = application
 
+if (!(await application.checkDependencies())) {
+  logger.fatal(
+    { event: 'startup.dependencyUnavailable', database: config.database.engine },
+    'A required dependency is unavailable; refusing to start',
+  )
+  process.exit(1)
+}
+
 const server = Bun.serve({
   hostname: config.http.host,
   port: config.http.port,
@@ -37,6 +45,9 @@ logger.info(
     environment: config.environment,
     host: server.hostname,
     port: server.port,
+    database: config.database.engine,
+    cache: application.cache.enabled,
+    storage: config.storage.driver,
   },
   'Server is listening',
 )

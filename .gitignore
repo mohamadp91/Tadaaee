@@ -11,8 +11,9 @@ coverage/
 bun.lock
 bun.lockb
 
-# Local PGlite data
+# Local PGlite data and local file storage
 *.pglite/
+var/
 
 *.log
 *.tsbuildinfo

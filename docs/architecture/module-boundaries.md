@@ -32,16 +32,31 @@ enforces them on every change and in CI.
 ```text
 config      -> (nothing)
 i18n        -> (nothing)
+ids         -> (nothing)
 logger      -> (nothing)
 errors      -> i18n                      (types only: message keys)
+resilience  -> logger
+pagination  -> errors
+database    -> config, errors, i18n, ids, logger, pagination
+cache       -> config, logger, resilience
+storage     -> config, errors, ids, logger, resilience
 http        -> errors, i18n, logger
 middleware  -> errors, http, i18n, logger
 security    -> config, errors, http
-api/<feat>  -> errors, http, i18n, logger     (features never import each other)
+api/<feat>  -> cache, database, errors, http, i18n, ids, logger, pagination, storage
+                                              (features never import each other,
+                                               and never config or resilience)
 src/api     -> its own features, plus the common modules above
 main.ts     -> everything                (composition root)
 server.ts   -> main
 ```
+
+Two more rules keep the data modules honest:
+
+- Only `src/common/database` and feature `*.model.ts` files import database drivers
+  (`drizzle-orm`, `postgres`, `@electric-sql/pglite`). Every other common module gets
+  `forbidden-package`.
+- A `*.model.ts` file must live in an `infrastructure` folder (`model-location`).
 
 `middleware` and `security` are siblings and must not import each other.
 

@@ -9,6 +9,12 @@ import {
   createNotFoundHandler,
   type ErrorTranslator,
 } from '@/common/http'
+import { type Cache, createDisabledCache, createRedisCache } from '@/common/cache'
+import {
+  createDatabase,
+  createPostgresErrorTranslator,
+  type DatabaseConnection,
+} from '@/common/database'
 import { builtInCatalogs, createI18n, type I18n } from '@/common/i18n'
 import { createLogger, type Logger } from '@/common/logger'
 import { locale, requestId, requestLogger } from '@/common/middleware'
@@ -18,6 +24,7 @@ import {
   requireContentType,
   securityHeaders,
 } from '@/common/security'
+import { createFileStorage, type FileStorage } from '@/common/storage'
 
 export interface BuildApplicationOptions {
   readonly env?: EnvSource
@@ -27,12 +34,20 @@ export interface BuildApplicationOptions {
   readonly readinessChecks?: readonly ReadinessCheck[]
   readonly modules?: readonly ApiModule[]
   readonly errorTranslators?: readonly ErrorTranslator[]
+  readonly database?: DatabaseConnection
+  readonly cache?: Cache
+  readonly storage?: FileStorage
 }
 
 export interface Application {
   readonly app: Hono<AppEnv>
   readonly config: AppConfig
   readonly logger: Logger
+  readonly database: DatabaseConnection
+  readonly cache: Cache
+  readonly storage: FileStorage
+
+  checkDependencies(): Promise<boolean>
   shutdown(): Promise<void>
 }
 
@@ -57,6 +72,14 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
         ),
     })
 
+  const database = options.database ?? createDatabase(config.database, { logger })
+  const cache =
+    options.cache ??
+    (config.redis === undefined
+      ? createDisabledCache()
+      : createRedisCache({ config: config.redis, logger }))
+  const storage = options.storage ?? createFileStorage(config.storage, logger)
+
   const app = new Hono<AppEnv>()
 
   app.use('*', requestId({ trustIncoming: config.http.trustIncomingRequestId }))
@@ -71,17 +94,44 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
     API_V1_BASE_PATH,
     createApiV1([
       createHealthModule({
-        readinessChecks: options.readinessChecks ?? [],
+        readinessChecks: [
+          { name: 'database', check: () => database.check() },
+          ...(options.readinessChecks ?? []),
+        ],
         checkTimeoutMs: config.http.healthCheckTimeoutMs,
       }),
       ...(options.modules ?? []),
     ]),
   )
 
-  app.onError(createErrorHandler({ logger, i18n, translators: options.errorTranslators ?? [] }))
+  app.onError(
+    createErrorHandler({
+      logger,
+      i18n,
+      translators: [...(options.errorTranslators ?? []), createPostgresErrorTranslator()],
+    }),
+  )
   app.notFound(createNotFoundHandler({ i18n }))
 
-  const shutdown = async (): Promise<void> => {}
+  const checkDependencies = (): Promise<boolean> => database.check()
 
-  return { app, config, logger, shutdown }
+  const owned: Array<{ name: string; close: () => Promise<void> }> = []
+  if (options.storage === undefined) owned.push({ name: 'storage', close: () => storage.close() })
+  if (options.cache === undefined) owned.push({ name: 'cache', close: () => cache.close() })
+  if (options.database === undefined)
+    owned.push({ name: 'database', close: () => database.close() })
+
+  const shutdown = async (): Promise<void> => {
+    const results = await Promise.allSettled(owned.map((resource) => resource.close()))
+    results.forEach((result, index) => {
+      if (result.status === 'rejected') {
+        logger.error(
+          { event: 'app.closeFailed', resource: owned[index]?.name, err: result.reason },
+          'Failed to close a resource during shutdown',
+        )
+      }
+    })
+  }
+
+  return { app, config, logger, database, cache, storage, checkDependencies, shutdown }
 }

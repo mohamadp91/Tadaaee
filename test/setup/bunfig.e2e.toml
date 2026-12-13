@@ -1,3 +1,2 @@
 [test]
 preload = ["./test/setup/e2e.setup.ts"]
-timeout = 15000

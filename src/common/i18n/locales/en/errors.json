@@ -19,5 +19,6 @@
   "validationInvalidFormat": "The value has an invalid format.",
   "validationInvalidValue": "The value is not allowed.",
   "validationUnrecognizedKeys": "The request contains an unknown field.",
-  "validationInvalid": "The value is invalid."
+  "validationInvalid": "The value is invalid.",
+  "invalidCursor": "The pagination cursor is invalid."
 }

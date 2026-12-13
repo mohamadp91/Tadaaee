@@ -16,20 +16,29 @@
     "check": "npm run format:check && npm run lint",
     "check:architecture": "bun scripts/check-architecture.ts",
     "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun scripts/db-migrate.ts",
+    "db:check": "drizzle-kit check",
     "test": "npm run test:unit && npm run test:integration && npm run test:e2e",
-    "test:unit": "bun test --config=test/setup/bunfig.unit.toml test/unit",
-    "test:integration": "bun test --config=test/setup/bunfig.integration.toml test/integration",
-    "test:e2e": "bun test --config=test/setup/bunfig.e2e.toml test/e2e",
+    "test:unit": "bun --env-file=test/.env test --config=test/setup/bunfig.unit.toml --timeout=2000 test/unit",
+    "test:integration": "bun --env-file=test/.env test --config=test/setup/bunfig.integration.toml --timeout=20000 test/integration",
+    "test:e2e": "bun --env-file=test/.env test --config=test/setup/bunfig.e2e.toml --timeout=30000 test/e2e",
     "ci": "npm run check && npm run check:architecture && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "drizzle-orm": "^0.45.4",
     "hono": "^5.0.0",
+    "opossum": "^10.0.0",
     "pino": "^10.4.0",
+    "postgres": "^4.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
     "@types/bun": "^1.4.5",
+    "@types/opossum": "^8.1.9",
+    "drizzle-kit": "^0.31.11",
     "pino-pretty": "^13.2.0",
     "typescript": "^7.0.2"
   }

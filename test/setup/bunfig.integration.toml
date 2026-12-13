@@ -1,3 +1,2 @@
 [test]
 preload = ["./test/setup/integration.setup.ts"]
-timeout = 15000

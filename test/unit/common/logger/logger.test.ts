@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { DrizzleQueryError } from 'drizzle-orm'
 import { HTTPException } from 'hono/http-exception'
 
 import { createLogger, REDACTED } from '@/common/logger'
@@ -138,6 +139,38 @@ describe('error serialization', () => {
     const err = logs.records[0]?.err as Record<string, unknown>
     expect(err.message).toBe('upstream down')
     expect(err).not.toHaveProperty('res')
+  })
+
+  it('logs a failed Drizzle query without its bound parameters', () => {
+    // Regression: Drizzle puts every parameter value in the error message and the stack.
+    const logs = captureLogs()
+    const cause = Object.assign(
+      new Error('null value in column "updated_at" violates not-null constraint'),
+      {
+        code: '23502',
+      },
+    )
+    const failure = new DrizzleQueryError(
+      'insert into "items" ("id", "name") values ($1, $2)',
+      ['0194e5c0-0000-7000-8000-000000000000', 'param-sentinel@example.com'],
+      cause,
+    )
+
+    logs.logger.error({ err: failure }, 'failed')
+
+    const err = logs.records[0]?.err as {
+      type: string
+      message: string
+      query: string
+      cause: { message: string; code: string }
+    }
+    expect(logs.text()).not.toContain('param-sentinel@example.com')
+    expect(logs.text()).not.toContain('params:')
+    expect(err.type).toBe('DatabaseQueryError')
+    expect(err.message).toBe('Database query failed')
+    expect(err.query).toBe('insert into "items" ("id", "name") values ($1, $2)')
+    expect(err.cause.code).toBe('23502')
+    expect(err.cause.message).toContain('not-null')
   })
 
   it('passes a non-Error value through unchanged', () => {
