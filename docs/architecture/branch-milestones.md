@@ -26,24 +26,28 @@ a time.
 
 ## Decisions the owner must make before each branch
 
-The standard (section 22) forbids guessing these. Branch 1 used the defaults marked here, and
-every one of them is a configuration value or a single file, so changing it later is cheap.
+The standard (section 22) forbids guessing these. Branch 1 used defaults. For branch 2 the owner
+answered, and the answers are recorded below. Each one is a configuration value or a single
+file, so changing it later is cheap.
 
-| Branch | Decisions needed                                              | Branch 1 default                         |
-| ------ | ------------------------------------------------------------- | ---------------------------------------- |
-| 1      | Supported Bun version                                         | 1.4.5 (`.bun-version`)                   |
-| 1      | Supported locales and default locale                          | `fa` and `en`, default `fa`              |
-| 1      | API response envelope                                         | The standard's section 7.3 shape         |
-| 1      | Exact frontend origins for CORS                               | None configured (no cross-origin access) |
-| 2      | PostgreSQL and Redis hosting and topology                     | Not assumed                              |
-| 2      | PostgreSQL schema layout and the database module location     | Not assumed                              |
-| 2      | File storage provider and upload strategy                     | Not assumed                              |
-| 3      | Authentication policy (password, one-time code, or both)      | Not assumed                              |
-| 3      | Role and permission matrix for Admin, Writer, User, Guest     | Not assumed                              |
-| 3      | Token lifetimes, session policy, cookie `SameSite` and domain | Not assumed                              |
-| 3      | Email provider for verification codes                         | Not assumed                              |
-| 4      | Content model, Persian search approach, media policy          | Not assumed                              |
-| 5      | Moderation policy and spam controls, OpenAPI approach         | Not assumed                              |
+| Branch | Decision                                                      | Used or decided                                                                                                                               |
+| ------ | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1      | Supported Bun version                                         | 1.4.5 (`.bun-version`)                                                                                                                        |
+| 1      | Supported locales and default locale                          | `fa` and `en`, default `fa`                                                                                                                   |
+| 1      | API response envelope                                         | The standard's section 7.3 shape                                                                                                              |
+| 1      | Exact frontend origins for CORS                               | None configured (no cross-origin access)                                                                                                      |
+| 2      | PostgreSQL and Redis hosting and topology                     | Docker locally and a managed host in production, PostgreSQL 18 (newest stable), TLS. Redis installed locally and on a host in production, TLS |
+| 2      | PostgreSQL schema layout and the database module location     | One schema. Tables in `*.model.ts` files in each feature's infrastructure folder. Module at `src/common/database`                             |
+| 2      | File storage provider and upload strategy                     | Any S3-compatible service (Arvan Cloud is a candidate), plus a local-disk adapter. Upload strategy decided in branch 4                        |
+| 3      | Authentication policy (password, one-time code, or both)      | Not assumed                                                                                                                                   |
+| 3      | Role and permission matrix for Admin, Writer, User, Guest     | Not assumed                                                                                                                                   |
+| 3      | Token lifetimes, session policy, cookie `SameSite` and domain | Not assumed                                                                                                                                   |
+| 3      | Email provider for verification codes                         | Not assumed                                                                                                                                   |
+| 4      | Content model, Persian search approach, media policy          | Not assumed                                                                                                                                   |
+| 5      | Moderation policy and spam controls, OpenAPI approach         | Not assumed                                                                                                                                   |
+
+Also decided for branch 2: UUIDv7 primary keys, migrations as a separate deployment step, and no
+Docker files in the repository for now.
 
 ## Rules every branch follows
 
