@@ -7,5 +7,7 @@ export const auditEvents = pgTable('audit_events', {
   actorId: uuid(),
   action: varchar({ length: 100 }).notNull(),
   requestId: varchar({ length: 100 }).notNull(),
+  targetType: varchar({ length: 50 }),
+  targetId: uuid(),
   createdAt: createdAtColumn(),
 })

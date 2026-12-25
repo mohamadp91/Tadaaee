@@ -5,6 +5,7 @@ import { createDatabase } from '@/common/database'
 
 import { captureLogs } from './capture-logs'
 
+/** A migrated, throwaway database with the application schema. */
 export async function openAppDatabase(config: DatabaseConfig) {
   const logger = captureLogs().logger
   const admin = config.engine === 'postgres' ? createDatabase(config, { logger }) : undefined

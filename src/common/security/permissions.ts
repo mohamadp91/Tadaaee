@@ -19,6 +19,7 @@ const admin = [
   'comments.moderate',
   'ratings.moderate',
   'users.manage',
+  'authors.manage',
   'site_settings.manage',
 ] as const
 

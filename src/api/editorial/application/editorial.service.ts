@@ -1,0 +1,175 @@
+import type { AuditRecorder } from '@/common/audit'
+import type { Transaction } from '@/common/database'
+import { ConflictError, ForbiddenError, NotFoundError } from '@/common/errors'
+import type { Principal } from '@/common/http'
+import { decodeCursor, encodeCursor, toPage } from '@/common/pagination'
+import { can } from '@/common/security'
+
+import { type Body, hasText } from '../domain/body'
+import type { EditorialRepository } from '../infrastructure/editorial.repository'
+
+type Status = 'draft' | 'published' | 'archived'
+export type Action = 'publish' | 'unpublish' | 'archive'
+
+const TRANSITIONS: Record<Action, { from: readonly Status[]; to: Status }> = {
+  publish: { from: ['draft'], to: 'published' },
+  unpublish: { from: ['published', 'archived'], to: 'draft' },
+  archive: { from: ['draft', 'published'], to: 'archived' },
+}
+
+export interface Draft {
+  slug: string
+  title: string
+  summary?: string | null
+  body: Body
+  authorId: string
+}
+
+const stale = () => new ConflictError({ code: 'CONTENT_VERSION_CONFLICT' })
+const after = (cursor?: string) => (cursor ? decodeCursor(cursor) : undefined)
+
+export function createEditorialService(repository: EditorialRepository, audit: AuditRecorder) {
+  async function owned(actor: Principal, id: string) {
+    const item = await repository.findContent(id)
+    if (!item || (item.createdBy !== actor.userId && !can(actor.role, 'content.update.any'))) {
+      throw new NotFoundError()
+    }
+    return item
+  }
+
+  async function checkAuthor(actor: Principal, authorId: string) {
+    const author = await repository.findAuthor(authorId)
+    if (!author) throw new NotFoundError({ code: 'AUTHOR_NOT_FOUND' })
+    if (author.userId !== actor.userId && !can(actor.role, 'content.publish.any')) {
+      throw new ForbiddenError()
+    }
+  }
+
+  const record = (
+    tx: Transaction,
+    actor: Principal,
+    action: string,
+    targetId: string,
+    requestId: string,
+  ) =>
+    audit.record({ actorId: actor.userId, action, targetType: 'content', targetId, requestId }, tx)
+
+  return {
+    async list(actor: Principal, query: { limit: number; cursor?: string; status?: Status }) {
+      const createdBy = can(actor.role, 'content.update.any') ? undefined : actor.userId
+      const rows = await repository.listContent(
+        { createdBy, status: query.status },
+        query.limit,
+        after(query.cursor),
+      )
+      return toPage(rows, query.limit, encodeCursor)
+    },
+
+    get: owned,
+
+    async create(actor: Principal, draft: Draft, requestId: string) {
+      await checkAuthor(actor, draft.authorId)
+      return repository.transaction(async (tx) => {
+        const item = await repository.insertContent(tx, {
+          ...draft,
+          type: draft.body.type,
+          createdBy: actor.userId,
+        })
+        await record(tx, actor, 'content.created', item.id, requestId)
+        return item
+      })
+    },
+
+    async update(
+      actor: Principal,
+      id: string,
+      version: number,
+      changes: Partial<Draft>,
+      requestId: string,
+    ) {
+      const item = await owned(actor, id)
+      if (changes.authorId) await checkAuthor(actor, changes.authorId)
+      if (changes.body && changes.body.type !== item.type) {
+        throw new ConflictError({ code: 'CONTENT_TYPE_FIXED' })
+      }
+      if (changes.body && item.status === 'published' && !hasText(changes.body)) {
+        throw new ConflictError({ code: 'CONTENT_EMPTY' })
+      }
+
+      return repository.transaction(async (tx) => {
+        const updated = await repository.changeContent(tx, id, version, changes)
+        if (!updated) throw stale()
+        await record(tx, actor, 'content.updated', id, requestId)
+        return updated
+      })
+    },
+
+    async transition(actor: Principal, id: string, action: Action, requestId: string) {
+      const item = await owned(actor, id)
+      const { from, to } = TRANSITIONS[action]
+      if (!from.includes(item.status)) {
+        throw new ConflictError({ code: 'INVALID_STATUS_TRANSITION' })
+      }
+      if (action === 'publish') {
+        await checkAuthor(actor, item.authorId)
+        if (!hasText(item.body)) throw new ConflictError({ code: 'CONTENT_EMPTY' })
+      }
+
+      return repository.transaction(async (tx) => {
+        const updated = await repository.changeContent(tx, id, item.version, {
+          status: to,
+          publishedAt: to === 'published' ? new Date() : null,
+        })
+        if (!updated) throw stale()
+        await record(tx, actor, `content.${action}`, id, requestId)
+        return updated
+      })
+    },
+
+    async remove(actor: Principal, id: string, requestId: string) {
+      if (!can(actor.role, 'content.delete')) throw new ForbiddenError()
+      await owned(actor, id)
+      await repository.transaction(async (tx) => {
+        if (!(await repository.deleteContent(tx, id))) {
+          throw new ConflictError({ code: 'CONTENT_PUBLISHED' })
+        }
+        await record(tx, actor, 'content.deleted', id, requestId)
+      })
+    },
+
+    async listAuthors(limit: number, cursor?: string) {
+      return toPage(await repository.listAuthors(limit, after(cursor)), limit, encodeCursor)
+    },
+
+    createAuthor: repository.insertAuthor,
+
+    async updateAuthor(id: string, changes: Parameters<typeof repository.updateAuthor>[1]) {
+      const author = await repository.updateAuthor(id, changes)
+      if (!author) throw new NotFoundError()
+      return author
+    },
+
+    async listPublished(limit: number, cursor?: string, authorSlug?: string) {
+      const author = authorSlug ? await repository.findPublicAuthor(authorSlug) : undefined
+      if (authorSlug && !author) throw new NotFoundError()
+      const rows = await repository.listPublished(limit, after(cursor), author?.id)
+      return toPage(rows, limit, (row) =>
+        encodeCursor({ id: row.id, createdAt: row.publishedAt ?? new Date(0) }),
+      )
+    },
+
+    async getPublished(slug: string) {
+      const item = await repository.findPublished(slug)
+      if (!item) throw new NotFoundError()
+      return item
+    },
+
+    async getAuthor(slug: string) {
+      const author = await repository.findPublicAuthor(slug)
+      if (!author) throw new NotFoundError()
+      return author
+    },
+  }
+}
+
+export type EditorialService = ReturnType<typeof createEditorialService>

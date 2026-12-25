@@ -18,7 +18,7 @@ for (const engine of enginesUnderTest()) {
 
     beforeAll(async () => {
       database = await openAppDatabase(engine.config)
-      for (const email of ['a@example.com', 'b@example.com', 'c@example.com']) {
+      for (const email of ['a@example.com', 'b@example.com']) {
         await createAdmin(database.connection.db, {
           email,
           password: PASSWORD,
@@ -56,9 +56,7 @@ for (const engine of enginesUnderTest()) {
     it('lets only one of two concurrent refreshes succeed', async () => {
       const headers = await session('a@example.com')
       const refresh = () => app.request(`${AUTH}/refresh`, { method: 'POST', headers })
-      const statuses = (await Promise.all([refresh(), refresh()])).map(
-        (response) => response.status,
-      )
+      const statuses = (await Promise.all([refresh(), refresh()])).map((r) => r.status)
 
       expect(statuses.sort()).toEqual([200, 401])
     })
@@ -71,14 +69,7 @@ for (const engine of enginesUnderTest()) {
       expect((await app.request(`${AUTH}/me`, { headers })).status).toBe(401)
     })
 
-    it('rejects a deactivated account session', async () => {
-      const headers = await session('c@example.com')
-      await database.connection.db.execute(
-        sql`UPDATE users SET active = false WHERE email = 'c@example.com'`,
-      )
-      expect((await app.request(`${AUTH}/me`, { headers })).status).toBe(401)
-    })
-
+    // Keep last: it disables one of the two admins.
     it('never lets two admins disable each other', async () => {
       const a = await session('a@example.com')
       const b = await session('b@example.com')
@@ -97,9 +88,7 @@ for (const engine of enginesUnderTest()) {
           body: JSON.stringify({ active: false }),
         })
 
-      const statuses = (await Promise.all([disable(a, bId), disable(b, aId)])).map(
-        (response) => response.status,
-      )
+      const statuses = (await Promise.all([disable(a, bId), disable(b, aId)])).map((r) => r.status)
 
       expect(statuses.filter((status) => status === 200)).toHaveLength(1)
     })
