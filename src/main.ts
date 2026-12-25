@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import type { MiddlewareHandler } from 'hono'
 
 import {
   API_V1_BASE_PATH,
@@ -7,6 +8,7 @@ import {
   createAuthModule,
   createEditorialModules,
   createHealthModule,
+  createSiteModules,
   type ReadinessCheck,
 } from '@/api'
 import { type AppConfig, type EnvSource, loadConfig, type SecretProvider } from '@/common/config'
@@ -89,14 +91,19 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
   const storage = options.storage ?? createFileStorage(config.storage, logger)
 
   const app = new Hono<AppEnv>()
+  const UPLOAD_PATH = `${API_V1_BASE_PATH}/admin/media`
+  const exceptUpload =
+    (middleware: MiddlewareHandler<AppEnv>): MiddlewareHandler<AppEnv> =>
+    (c, next) =>
+      c.req.method === 'POST' && c.req.path === UPLOAD_PATH ? next() : middleware(c, next)
 
   app.use('*', requestId({ trustIncoming: config.http.trustIncomingRequestId }))
   app.use('*', locale(i18n))
   app.use('*', requestLogger(logger))
   app.use('*', securityHeaders({ environment: config.environment }))
   app.use('*', corsPolicy({ allowedOrigins: config.http.corsAllowedOrigins }))
-  app.use('*', requestBodyLimit({ maxBytes: config.http.bodyLimitBytes }))
-  app.use(`${API_V1_BASE_PATH}/*`, requireContentType(['application/json']))
+  app.use('*', exceptUpload(requestBodyLimit({ maxBytes: config.http.bodyLimitBytes })))
+  app.use(`${API_V1_BASE_PATH}/*`, exceptUpload(requireContentType(['application/json'])))
 
   const auth = createAuthModule(database.db, createAuditRecorder(database.db), {
     jwtSecret: config.auth.jwtSecret,
@@ -118,7 +125,8 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
       auth.module,
       auth.userModule,
       auth.profileModule,
-      ...createEditorialModules(database.db, createAuditRecorder(database.db), auth),
+      ...createSiteModules(database.db, createAuditRecorder(database.db), auth),
+      ...createEditorialModules(database.db, createAuditRecorder(database.db), storage, auth),
       ...(options.modules ?? []),
     ]),
   )

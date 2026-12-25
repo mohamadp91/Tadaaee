@@ -20,6 +20,7 @@ const admin = [
   'ratings.moderate',
   'users.manage',
   'authors.manage',
+  'taxonomy.manage',
   'site_settings.manage',
 ] as const
 

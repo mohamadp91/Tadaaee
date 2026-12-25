@@ -7,6 +7,7 @@ import { type Csrf, requirePermission } from '@/common/security'
 
 import type { EditorialService } from '../application/editorial.service'
 import { bodySchema, slugSchema } from '../domain/body'
+import { searchTokens } from '../domain/search-text'
 
 export interface Guards {
   readonly authenticate: MiddlewareHandler<AppEnv>
@@ -22,6 +23,7 @@ const draftShape = {
   summary: z.string().trim().max(500).nullable().optional(),
   body: bodySchema,
   authorId: z.uuid(),
+  coverMediaId: z.uuid().nullable().optional(),
 }
 const createBody = z.strictObject(draftShape)
 const updateBody = z
@@ -33,6 +35,9 @@ const authorShape = {
   slug: slugSchema,
   name: z.string().trim().min(1).max(100),
   bio: z.string().trim().max(5000).nullable().optional(),
+  portraitMediaId: z.uuid().nullable().optional(),
+  teamTitle: z.string().trim().min(1).max(100).nullable().optional(),
+  teamOrder: z.number().int().min(0).max(1000).optional(),
   userId: z.uuid().nullable().optional(),
 }
 
@@ -72,6 +77,16 @@ export function createContentRoutes(service: EditorialService, { authenticate, c
     return noContent(c)
   })
 
+  routes.put(
+    '/:id/terms',
+    validate('param', idParam),
+    validate('json', z.strictObject({ termIds: z.array(z.uuid()).max(30) })),
+    async (c) => {
+      await service.setTerms(c.var.auth, c.req.valid('param').id, c.req.valid('json').termIds)
+      return noContent(c)
+    },
+  )
+
   return routes
 }
 
@@ -100,14 +115,29 @@ export function createAuthorRoutes(service: EditorialService, { authenticate, cs
 
 export function createPublicRoutes(service: EditorialService) {
   const routes = new Hono<AppEnv>()
+  const publicQuery = z.strictObject({
+    ...pageQueryShape,
+    category: slugSchema.optional(),
+    tag: slugSchema.optional(),
+  })
 
-  routes.get('/content', validate('query', pageQuerySchema), async (c) => {
-    const { limit, cursor } = c.req.valid('query')
-    return paginated(c, await service.listPublished(limit, cursor))
+  routes.get('/content', validate('query', publicQuery), async (c) => {
+    const { limit, cursor, category, tag } = c.req.valid('query')
+    return paginated(c, await service.listPublished(limit, cursor, undefined, { category, tag }))
   })
   routes.get('/content/:slug', validate('param', slugParam), async (c) =>
     ok(c, await service.getPublished(c.req.valid('param').slug)),
   )
+  routes.get(
+    '/search',
+    validate('query', z.strictObject({ ...pageQueryShape, q: z.string().trim().min(2).max(100) })),
+    async (c) => {
+      const { limit, cursor, q } = c.req.valid('query')
+      const search = searchTokens(q)
+      return paginated(c, await service.listPublished(limit, cursor, undefined, { search }))
+    },
+  )
+  routes.get('/team', async (c) => ok(c, await service.listTeam()))
   routes.get('/authors/:slug', validate('param', slugParam), async (c) =>
     ok(c, await service.getAuthor(c.req.valid('param').slug)),
   )
