@@ -36,7 +36,12 @@ export function createSiteModules(
   }
 
   const admin = new Hono<AppEnv>()
-  admin.use('*', guards.authenticate, requirePermission('site_settings.manage'), guards.csrf.protect)
+  admin.use(
+    '*',
+    guards.authenticate,
+    requirePermission('site_settings.manage'),
+    guards.csrf.protect,
+  )
   admin.get('/', async (c) => ok(c, await read()))
   admin.put('/', validate('json', body), async (c) => {
     const data = c.req.valid('json')

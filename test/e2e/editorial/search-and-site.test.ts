@@ -31,7 +31,10 @@ describe('search, team and site settings', () => {
   })
 
   it('lists team members in order', async () => {
-    for (const [slug, teamOrder] of [['second', 2], ['first', 1]] as const) {
+    for (const [slug, teamOrder] of [
+      ['second', 2],
+      ['first', 1],
+    ] as const) {
       await t.admin.send('POST', '/admin/authors', {
         slug: `team-${slug}`,
         name: slug,

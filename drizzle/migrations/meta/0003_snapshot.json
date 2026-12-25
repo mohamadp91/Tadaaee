@@ -118,12 +118,8 @@
           "name": "refresh_tokens_session_id_sessions_id_fk",
           "tableFrom": "refresh_tokens",
           "tableTo": "sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -133,9 +129,7 @@
         "refresh_tokens_tokenHash_unique": {
           "name": "refresh_tokens_tokenHash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {},
@@ -207,12 +201,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -286,9 +276,7 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -369,12 +357,8 @@
           "name": "authors_portrait_media_id_media_id_fk",
           "tableFrom": "authors",
           "tableTo": "media",
-          "columnsFrom": [
-            "portrait_media_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["portrait_media_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -384,16 +368,12 @@
         "authors_slug_unique": {
           "name": "authors_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         },
         "authors_userId_unique": {
           "name": "authors_userId_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id"
-          ]
+          "columns": ["user_id"]
         }
       },
       "policies": {},
@@ -588,12 +568,8 @@
           "name": "content_cover_media_id_media_id_fk",
           "tableFrom": "content",
           "tableTo": "media",
-          "columnsFrom": [
-            "cover_media_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["cover_media_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -601,12 +577,8 @@
           "name": "content_author_id_authors_id_fk",
           "tableFrom": "content",
           "tableTo": "authors",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -616,9 +588,7 @@
         "content_slug_unique": {
           "name": "content_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -648,12 +618,8 @@
           "name": "content_terms_content_id_content_id_fk",
           "tableFrom": "content_terms",
           "tableTo": "content",
-          "columnsFrom": [
-            "content_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["content_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -661,12 +627,8 @@
           "name": "content_terms_term_id_terms_id_fk",
           "tableFrom": "content_terms",
           "tableTo": "terms",
-          "columnsFrom": [
-            "term_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["term_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -674,10 +636,7 @@
       "compositePrimaryKeys": {
         "content_terms_content_id_term_id_pk": {
           "name": "content_terms_content_id_term_id_pk",
-          "columns": [
-            "content_id",
-            "term_id"
-          ]
+          "columns": ["content_id", "term_id"]
         }
       },
       "uniqueConstraints": {},
@@ -748,9 +707,7 @@
         "media_storageKey_unique": {
           "name": "media_storageKey_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "storage_key"
-          ]
+          "columns": ["storage_key"]
         }
       },
       "policies": {},
@@ -807,10 +764,7 @@
         "terms_kind_slug_unique": {
           "name": "terms_kind_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "kind",
-            "slug"
-          ]
+          "columns": ["kind", "slug"]
         }
       },
       "policies": {},

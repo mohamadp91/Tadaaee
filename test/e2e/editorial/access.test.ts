@@ -38,7 +38,9 @@ describe('writer access and taxonomy', () => {
     for (const slug of ['tagged', 'untagged']) {
       const item = await t.admin.send('POST', '/admin/content', poem(slug, author.data.id))
       if (slug === 'tagged') {
-        await t.admin.send('PUT', `/admin/content/${item.data.id}/terms`, { termIds: [tag.data.id] })
+        await t.admin.send('PUT', `/admin/content/${item.data.id}/terms`, {
+          termIds: [tag.data.id],
+        })
       }
       await t.admin.send('POST', `/admin/content/${item.data.id}/publish`)
     }
