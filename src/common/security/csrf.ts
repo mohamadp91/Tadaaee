@@ -16,13 +16,19 @@ export interface CsrfOptions {
   readonly getSessionId: (c: Context<AppEnv>) => string | undefined
 }
 
+export interface Csrf {
+  issue(c: Context<AppEnv>, sessionId: string): string
+  protect: MiddlewareHandler<AppEnv>
+  clear(c: Context<AppEnv>): void
+}
+
 const COOKIE_NAME = 'tadaee_csrf'
 
 function signature(secret: string, sessionId: string, nonce: string): string {
   return createHmac('sha256', secret).update(`${sessionId}.${nonce}`).digest('base64url')
 }
 
-export function createCsrf(options: CsrfOptions) {
+export function createCsrf(options: CsrfOptions): Csrf {
   const cookieName = options.secureCookie ? `__Host-${COOKIE_NAME}` : COOKIE_NAME
   const cookieOptions = {
     httpOnly: true,

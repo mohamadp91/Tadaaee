@@ -4,6 +4,8 @@ export interface AuditEntry {
   readonly actorId: string | null
   readonly action: string
   readonly requestId: string
+  readonly targetType?: string
+  readonly targetId?: string
 }
 
 export interface AuditRecorder {

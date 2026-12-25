@@ -5,6 +5,7 @@ import {
   createApiV1,
   createAuditRecorder,
   createAuthModule,
+  createEditorialModules,
   createHealthModule,
   type ReadinessCheck,
 } from '@/api'
@@ -117,6 +118,7 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
       auth.module,
       auth.userModule,
       auth.profileModule,
+      ...createEditorialModules(database.db, createAuditRecorder(database.db), auth),
       ...(options.modules ?? []),
     ]),
   )
