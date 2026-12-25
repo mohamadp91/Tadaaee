@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, lte, or } from 'drizzle-orm'
 
 import { type Database, runInTransaction, type Transaction } from '@/common/database'
 import type { Role } from '@/common/http'
@@ -20,6 +20,14 @@ const sessionFields = {
 
 export function createAuthRepository(db: Database) {
   return {
+    async deleteDeadSessions(now: Date): Promise<number> {
+      const deleted = await db
+        .delete(sessions)
+        .where(or(lte(sessions.expiresAt, now), isNotNull(sessions.revokedAt)))
+        .returning({ id: sessions.id })
+      return deleted.length
+    },
+
     async findUserByEmail(email: string) {
       const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1)
       return user

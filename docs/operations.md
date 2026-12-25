@@ -9,6 +9,17 @@
 
 Run one process only: rate limits are held in memory.
 
+## Session cleanup
+
+Run `npm run db:cleanup` once a day, for example with cron (adjust the path):
+
+```cron
+15 3 * * * cd /srv/tadaee && npm run db:cleanup >> /var/log/tadaee-cleanup.log 2>&1
+```
+
+Cron has a minimal environment: make sure `npm` and `bun` are on its `PATH`,
+and that the production variables are loaded.
+
 ## Reverse proxy
 
 Terminate HTTPS, serve the frontend and `/api` from one host, set `X-Forwarded-For`,

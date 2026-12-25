@@ -31,3 +31,7 @@ export function createAuthModule(db: Database, audit: AuditRecorder, options: Au
 export function createAdmin(db: Database, input: Parameters<typeof createAdminAccount>[1]) {
   return createAdminAccount(createAuthRepository(db), input)
 }
+
+export function deleteDeadSessions(db: Database): Promise<number> {
+  return createAuthRepository(db).deleteDeadSessions(new Date())
+}
