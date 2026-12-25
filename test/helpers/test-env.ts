@@ -19,6 +19,8 @@ export function productionEnv(overrides: TestEnv = {}): TestEnv {
     DB_PASSWORD: 'not-a-real-password',
     DB_SSL_MODE: 'verify-full',
     REDIS_URL: 'rediss://:not-a-real-password@cache.example.com:6380',
+    AUTH_JWT_SECRET: 'not-a-real-jwt-secret-with-at-least-32-chars',
+    AUTH_CSRF_SECRET: 'not-a-real-csrf-secret-with-at-least-32-chars',
     ...overrides,
   })
 }

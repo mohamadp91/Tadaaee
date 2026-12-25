@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { APP_ENVIRONMENTS, type AppConfig, LOG_LEVELS } from './config.types'
 import { buildDatabaseConfig, databaseEnvShape, refineDatabase } from './database.env'
+import { authEnvShape, buildAuthConfig, refineAuth } from './auth.env'
 import { booleanFlag, MIB, type ReportIssue, wholeNumber } from './env-parsers'
 import { buildRedisConfig, redisEnvShape, refineRedis } from './redis.env'
 import { buildStorageConfig, refineStorage, storageEnvShape } from './storage.env'
@@ -73,6 +74,7 @@ export const envShape = z.object({
   ...databaseEnvShape,
   ...redisEnvShape,
   ...storageEnvShape,
+  ...authEnvShape,
 })
 
 export const CONFIG_ENV_NAMES: readonly string[] = Object.keys(envShape.shape)
@@ -92,6 +94,7 @@ export const envSchema = envShape
     refineDatabase(env, report)
     refineRedis(env, report)
     refineStorage(env, report)
+    refineAuth(env, report)
   })
   .transform(
     (env): AppConfig => ({
@@ -110,5 +113,6 @@ export const envSchema = envShape
       database: buildDatabaseConfig(env),
       redis: buildRedisConfig(env),
       storage: buildStorageConfig(env),
+      auth: buildAuthConfig(env),
     }),
   )

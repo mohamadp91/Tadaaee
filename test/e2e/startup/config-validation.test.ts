@@ -24,6 +24,8 @@ const production = {
   DB_PASSWORD: 'db-password-sentinel',
   DB_SSL_MODE: 'verify-full',
   REDIS_URL: 'rediss://:redis-password-sentinel@cache.internal:6380',
+  AUTH_JWT_SECRET: 'jwt-secret-sentinel-with-more-than-32-characters',
+  AUTH_CSRF_SECRET: 'csrf-secret-sentinel-with-more-than-32-characters',
 }
 
 interface Case {

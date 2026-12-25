@@ -1,6 +1,13 @@
 import { Hono } from 'hono'
 
-import { API_V1_BASE_PATH, createApiV1, createHealthModule, type ReadinessCheck } from '@/api'
+import {
+  API_V1_BASE_PATH,
+  createApiV1,
+  createAuditRecorder,
+  createAuthModule,
+  createHealthModule,
+  type ReadinessCheck,
+} from '@/api'
 import { type AppConfig, type EnvSource, loadConfig, type SecretProvider } from '@/common/config'
 import {
   type ApiModule,
@@ -90,6 +97,13 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
   app.use('*', requestBodyLimit({ maxBytes: config.http.bodyLimitBytes }))
   app.use(`${API_V1_BASE_PATH}/*`, requireContentType(['application/json']))
 
+  const auth = createAuthModule(database.db, createAuditRecorder(database.db), {
+    jwtSecret: config.auth.jwtSecret,
+    csrfSecret: config.auth.csrfSecret,
+    secureCookies: config.environment === 'production',
+    allowedOrigins: config.http.corsAllowedOrigins,
+  })
+
   app.route(
     API_V1_BASE_PATH,
     createApiV1([
@@ -100,6 +114,7 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
         ],
         checkTimeoutMs: config.http.healthCheckTimeoutMs,
       }),
+      auth.module,
       ...(options.modules ?? []),
     ]),
   )

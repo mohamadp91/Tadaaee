@@ -3,6 +3,7 @@ export { ConfigError } from './config.error'
 export type {
   AppConfig,
   AppEnvironment,
+  AuthConfig,
   DatabaseConfig,
   DatabaseSslMode,
   HttpConfig,
