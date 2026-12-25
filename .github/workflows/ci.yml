@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [ main ]
 
 permissions:
   contents: read
@@ -26,13 +26,13 @@ jobs:
           POSTGRES_USER: tadaee_app
           POSTGRES_PASSWORD: ci-password
           POSTGRES_DB: tadaee_test
-        ports: ["5432:5432"]
+        ports: [ "5432:5432" ]
         options: >-
           --health-cmd "pg_isready -U tadaee_app -d tadaee_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
         image: redis:8
-        ports: ["6379:6379"]
+        ports: [ "6379:6379" ]
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
@@ -49,6 +49,66 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+      - name: Enable PostgreSQL SSL
+        shell: bash
+        run: |
+          set -euo pipefail
+      
+          PG_CONTAINER="$(docker ps --filter ancestor=postgres:18 --format '{{.ID}}' | head -n 1)"
+      
+          if [ -z "$PG_CONTAINER" ]; then
+          echo "PostgreSQL container not found"
+          exit 1
+          fi
+      
+          echo "Generating PostgreSQL SSL certificate..."
+      
+          docker exec "$PG_CONTAINER" bash -euc '
+          openssl req -new -x509 -days 365 -nodes \
+          -out "$PGDATA/server.crt" \
+          -keyout "$PGDATA/server.key" \
+          -subj "/CN=localhost"
+      
+          chown postgres:postgres "$PGDATA/server.crt" "$PGDATA/server.key"
+          chmod 600 "$PGDATA/server.key"
+      
+          printf "\nssl = on\n" >> "$PGDATA/postgresql.conf"
+          '
+      
+          echo "Restarting PostgreSQL..."
+      
+          docker restart "$PG_CONTAINER"
+      
+          for i in $(seq 1 30); do
+          if docker exec "$PG_CONTAINER" pg_isready \
+          -U tadaee_app \
+          -d tadaee_test; then
+          break
+          fi
+      
+          if [ "$i" -eq 30 ]; then
+          echo "PostgreSQL failed to restart"
+          docker logs "$PG_CONTAINER"
+          exit 1
+          fi
+      
+          sleep 2
+          done
+      
+          echo "Verifying PostgreSQL SSL..."
+      
+          SSL_STATUS="$(docker exec \
+          -e PGPASSWORD=ci-password \
+          "$PG_CONTAINER" \
+          psql "host=127.0.0.1 dbname=tadaee_test user=tadaee_app sslmode=require" \
+          -Atc "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()")"
+      
+          echo "SSL status: $SSL_STATUS"
+      
+          if [ "$SSL_STATUS" != "t" ]; then
+          echo "PostgreSQL SSL verification failed"
+          exit 1
+          fi
 
       - uses: actions/setup-node@v4
         with:
