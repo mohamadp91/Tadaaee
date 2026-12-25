@@ -21,6 +21,12 @@ const block = z.discriminatedUnion('type', [
     level: z.union([z.literal(2), z.literal(3)]),
     content: spans,
   }),
+  z.strictObject({
+    type: z.literal('image'),
+    mediaId: z.uuid(),
+    alt: z.string().max(300),
+    caption: z.string().max(500).optional(),
+  }),
 ])
 
 const stanza = z.strictObject({ lines: z.array(z.string().min(1).max(500)).min(1).max(200) })
@@ -48,3 +54,8 @@ export const slugSchema = z
   .normalize('NFC')
   .max(160)
   .regex(/^[\p{L}\p{M}\p{N}]+(?:[-\u200c][\p{L}\p{M}\p{N}]+)*$/u)
+
+export const mediaIdsOf = (body: Body): string[] =>
+  body.type === 'story'
+    ? body.blocks.flatMap((block) => (block.type === 'image' ? [block.mediaId] : []))
+    : []

@@ -1,17 +1,53 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core'
 
 import { idColumn, timestamps } from '@/common/database'
 
 import type { Body } from '../domain/body'
+
+export const media = pgTable('media', {
+  id: idColumn(),
+  storageKey: varchar({ length: 255 }).notNull().unique(),
+  contentType: varchar({ length: 32 }).notNull(),
+  size: integer().notNull(),
+  alt: varchar({ length: 300 }).notNull().default(''),
+  createdBy: uuid().notNull(),
+  ...timestamps(),
+})
 
 export const authors = pgTable('authors', {
   id: idColumn(),
   slug: varchar({ length: 160 }).notNull().unique(),
   name: varchar({ length: 100 }).notNull(),
   bio: text(),
+  portraitMediaId: uuid().references(() => media.id, { onDelete: 'restrict' }),
+  teamTitle: varchar({ length: 100 }),
+  teamOrder: integer().notNull().default(0),
   userId: uuid().unique(),
   ...timestamps(),
 })
+
+export const terms = pgTable(
+  'terms',
+  {
+    id: idColumn(),
+    kind: varchar({ length: 16 }).$type<'category' | 'tag'>().notNull(),
+    slug: varchar({ length: 160 }).notNull(),
+    name: varchar({ length: 100 }).notNull(),
+    ...timestamps(),
+  },
+  (table) => [unique().on(table.kind, table.slug)],
+)
 
 export const content = pgTable(
   'content',
@@ -26,6 +62,8 @@ export const content = pgTable(
     title: varchar({ length: 200 }).notNull(),
     summary: varchar({ length: 500 }),
     body: jsonb().$type<Body>().notNull(),
+    searchText: text().notNull().default(''),
+    coverMediaId: uuid().references(() => media.id, { onDelete: 'restrict' }),
     authorId: uuid()
       .notNull()
       .references(() => authors.id, { onDelete: 'restrict' }),
@@ -39,4 +77,17 @@ export const content = pgTable(
     index('content_author_idx').on(table.authorId, table.status, table.publishedAt),
     index('content_admin_idx').on(table.createdBy, table.createdAt, table.id),
   ],
+)
+
+export const contentTerms = pgTable(
+  'content_terms',
+  {
+    contentId: uuid()
+      .notNull()
+      .references(() => content.id, { onDelete: 'cascade' }),
+    termId: uuid()
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+  },
+  (table) => [primaryKey({ columns: [table.contentId, table.termId] })],
 )

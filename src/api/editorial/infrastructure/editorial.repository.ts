@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm'
+import { and, eq, ilike, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 
 import {
   type Database,
@@ -9,7 +9,7 @@ import {
 } from '@/common/database'
 import type { CursorKey } from '@/common/pagination'
 
-import { authors, content } from './editorial.model'
+import { authors, content, contentTerms, terms } from './editorial.model'
 
 type ContentInsert = typeof content.$inferInsert
 type AuthorInsert = typeof authors.$inferInsert
@@ -20,14 +20,32 @@ const publicFields = {
   slug: content.slug,
   title: content.title,
   summary: content.summary,
+  coverMediaId: content.coverMediaId,
   publishedAt: content.publishedAt,
   authorName: authors.name,
   authorSlug: authors.slug,
 }
 
-const publicAuthor = { id: authors.id, slug: authors.slug, name: authors.name, bio: authors.bio }
+const publicAuthor = {
+  id: authors.id,
+  slug: authors.slug,
+  name: authors.name,
+  bio: authors.bio,
+  portraitMediaId: authors.portraitMediaId,
+  teamTitle: authors.teamTitle,
+}
 
 export function createEditorialRepository(db: Database) {
+  const hasTerm = (kind: 'category' | 'tag', slug: string) =>
+    inArray(
+      content.id,
+      db
+        .select({ id: contentTerms.contentId })
+        .from(contentTerms)
+        .innerJoin(terms, eq(terms.id, contentTerms.termId))
+        .where(and(eq(terms.kind, kind), eq(terms.slug, slug))),
+    )
+
   return {
     transaction<T>(work: (tx: Transaction) => Promise<T>) {
       return runInTransaction(db, work)
@@ -61,6 +79,13 @@ export function createEditorialRepository(db: Database) {
       const [row] = await db.update(authors).set(values).where(eq(authors.id, id)).returning()
       return row
     },
+
+    listTeam: () =>
+      db
+        .select(publicAuthor)
+        .from(authors)
+        .where(isNotNull(authors.teamTitle))
+        .orderBy(authors.teamOrder, authors.name),
 
     async findContent(id: string) {
       const [row] = await db.select().from(content).where(eq(content.id, id)).limit(1)
@@ -123,7 +148,12 @@ export function createEditorialRepository(db: Database) {
       return rows.length > 0
     },
 
-    listPublished(limit: number, cursor: CursorKey | undefined, authorId?: string) {
+    listPublished(
+      limit: number,
+      cursor: CursorKey | undefined,
+      authorId?: string,
+      filter: { category?: string; tag?: string; search?: string[] } = {},
+    ) {
       const order = { createdAt: content.publishedAt, id: content.id }
       return db
         .select(publicFields)
@@ -133,6 +163,11 @@ export function createEditorialRepository(db: Database) {
           and(
             eq(content.status, 'published'),
             authorId ? eq(content.authorId, authorId) : undefined,
+            filter.category ? hasTerm('category', filter.category) : undefined,
+            filter.tag ? hasTerm('tag', filter.tag) : undefined,
+            ...(filter.search ?? []).map((token) =>
+              ilike(content.searchText, `%${token.replace(/[\\%_]/g, '\\$&')}%`),
+            ),
             keysetCondition(order, 'desc', cursor),
           ),
         )

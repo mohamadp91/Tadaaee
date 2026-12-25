@@ -5,8 +5,11 @@ import type { Principal } from '@/common/http'
 import { decodeCursor, encodeCursor, toPage } from '@/common/pagination'
 import { can } from '@/common/security'
 
-import { type Body, hasText } from '../domain/body'
+import { buildSearchText } from '../domain/search-text'
+import { type Body, hasText, mediaIdsOf } from '../domain/body'
+import type { MediaRepository } from '../infrastructure/media.repository'
 import type { EditorialRepository } from '../infrastructure/editorial.repository'
+import type { TermRepository } from '../infrastructure/term.repository'
 
 type Status = 'draft' | 'published' | 'archived'
 export type Action = 'publish' | 'unpublish' | 'archive'
@@ -23,12 +26,18 @@ export interface Draft {
   summary?: string | null
   body: Body
   authorId: string
+  coverMediaId?: string | null
 }
 
 const stale = () => new ConflictError({ code: 'CONTENT_VERSION_CONFLICT' })
 const after = (cursor?: string) => (cursor ? decodeCursor(cursor) : undefined)
 
-export function createEditorialService(repository: EditorialRepository, audit: AuditRecorder) {
+export function createEditorialService(
+  repository: EditorialRepository,
+  audit: AuditRecorder,
+  media: MediaRepository,
+  terms: TermRepository,
+) {
   async function owned(actor: Principal, id: string) {
     const item = await repository.findContent(id)
     if (!item || (item.createdBy !== actor.userId && !can(actor.role, 'content.update.any'))) {
@@ -42,6 +51,15 @@ export function createEditorialService(repository: EditorialRepository, audit: A
     if (!author) throw new NotFoundError({ code: 'AUTHOR_NOT_FOUND' })
     if (author.userId !== actor.userId && !can(actor.role, 'content.publish.any')) {
       throw new ForbiddenError()
+    }
+  }
+
+  async function checkMedia(draft: Partial<Draft>) {
+    const ids = [...(draft.body ? mediaIdsOf(draft.body) : [])]
+    if (draft.coverMediaId) ids.push(draft.coverMediaId)
+    const unique = [...new Set(ids)]
+    if ((await media.countExisting(unique)) !== unique.length) {
+      throw new NotFoundError({ code: 'MEDIA_NOT_FOUND' })
     }
   }
 
@@ -69,10 +87,12 @@ export function createEditorialService(repository: EditorialRepository, audit: A
 
     async create(actor: Principal, draft: Draft, requestId: string) {
       await checkAuthor(actor, draft.authorId)
+      await checkMedia(draft)
       return repository.transaction(async (tx) => {
         const item = await repository.insertContent(tx, {
           ...draft,
           type: draft.body.type,
+          searchText: buildSearchText(draft),
           createdBy: actor.userId,
         })
         await record(tx, actor, 'content.created', item.id, requestId)
@@ -89,6 +109,7 @@ export function createEditorialService(repository: EditorialRepository, audit: A
     ) {
       const item = await owned(actor, id)
       if (changes.authorId) await checkAuthor(actor, changes.authorId)
+      await checkMedia(changes)
       if (changes.body && changes.body.type !== item.type) {
         throw new ConflictError({ code: 'CONTENT_TYPE_FIXED' })
       }
@@ -97,7 +118,14 @@ export function createEditorialService(repository: EditorialRepository, audit: A
       }
 
       return repository.transaction(async (tx) => {
-        const updated = await repository.changeContent(tx, id, version, changes)
+        const updated = await repository.changeContent(tx, id, version, {
+          ...changes,
+          searchText: buildSearchText({
+            title: changes.title ?? item.title,
+            summary: changes.summary === undefined ? item.summary : changes.summary,
+            body: changes.body ?? item.body,
+          }),
+        })
         if (!updated) throw stale()
         await record(tx, actor, 'content.updated', id, requestId)
         return updated
@@ -137,6 +165,15 @@ export function createEditorialService(repository: EditorialRepository, audit: A
       })
     },
 
+    async setTerms(actor: Principal, id: string, termIds: string[]) {
+      await owned(actor, id)
+      const unique = [...new Set(termIds)]
+      if ((await terms.countExisting(unique)) !== unique.length) {
+        throw new NotFoundError({ code: 'TERM_NOT_FOUND' })
+      }
+      await terms.assign(id, unique)
+    },
+
     async listAuthors(limit: number, cursor?: string) {
       return toPage(await repository.listAuthors(limit, after(cursor)), limit, encodeCursor)
     },
@@ -149,10 +186,15 @@ export function createEditorialService(repository: EditorialRepository, audit: A
       return author
     },
 
-    async listPublished(limit: number, cursor?: string, authorSlug?: string) {
+    async listPublished(
+      limit: number,
+      cursor?: string,
+      authorSlug?: string,
+      filter: { category?: string; tag?: string; search?: string[] } = {},
+    ) {
       const author = authorSlug ? await repository.findPublicAuthor(authorSlug) : undefined
       if (authorSlug && !author) throw new NotFoundError()
-      const rows = await repository.listPublished(limit, after(cursor), author?.id)
+      const rows = await repository.listPublished(limit, after(cursor), author?.id, filter)
       return toPage(rows, limit, (row) =>
         encodeCursor({ id: row.id, createdAt: row.publishedAt ?? new Date(0) }),
       )
@@ -169,6 +211,8 @@ export function createEditorialService(repository: EditorialRepository, audit: A
       if (!author) throw new NotFoundError()
       return author
     },
+
+    listTeam: repository.listTeam,
   }
 }
 
