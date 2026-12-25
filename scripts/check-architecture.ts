@@ -44,6 +44,7 @@ const RESOLVE_SUFFIXES = ['', '.ts', '.json', '/index.ts'] as const
 
 /** Which sibling modules each common module may import. Keys are module directories. */
 const LAYER_RULES: Readonly<Record<string, readonly string[]>> = {
+  'src/common/audit': ['src/common/database'],
   'src/common/config': [],
   'src/common/i18n': [],
   'src/common/ids': [],
@@ -79,6 +80,7 @@ const LAYER_RULES: Readonly<Record<string, readonly string[]>> = {
 
 /** What feature modules under src/api/<feature> may import from common. */
 const API_ALLOWED_COMMON: readonly string[] = [
+  'src/common/audit',
   'src/common/cache',
   'src/common/database',
   'src/common/errors',
@@ -88,6 +90,7 @@ const API_ALLOWED_COMMON: readonly string[] = [
   'src/common/logger',
   'src/common/pagination',
   'src/common/storage',
+  'src/common/security',
 ]
 
 const INFRASTRUCTURE_PACKAGES = [

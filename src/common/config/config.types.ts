@@ -78,6 +78,11 @@ export interface S3StorageConfig {
 
 export type StorageConfig = LocalStorageConfig | S3StorageConfig
 
+export interface AuthConfig {
+  readonly jwtSecret: string
+  readonly csrfSecret: string
+}
+
 export interface AppConfig {
   readonly environment: AppEnvironment
   readonly http: HttpConfig
@@ -86,4 +91,5 @@ export interface AppConfig {
   readonly database: DatabaseConfig
   readonly redis: RedisConfig | undefined
   readonly storage: StorageConfig
+  readonly auth: AuthConfig
 }

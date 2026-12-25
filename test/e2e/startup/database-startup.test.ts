@@ -59,6 +59,8 @@ describe('startup when the database is unreachable', () => {
       NODE_ENV: 'production',
       DB_SSL_MODE: 'verify-full',
       REDIS_URL: 'rediss://:another-sentinel@127.0.0.1:1',
+      AUTH_JWT_SECRET: 'jwt-secret-sentinel-with-more-than-32-characters',
+      AUTH_CSRF_SECRET: 'csrf-secret-sentinel-with-more-than-32-characters',
     })
 
     expect(result.stderr).not.toContain('Invalid configuration')

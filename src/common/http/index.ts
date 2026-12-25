@@ -1,5 +1,5 @@
 export type { ApiModule } from './api-module'
-export type { AppEnv } from './app-env'
+export type { AppEnv, Principal, Role } from './app-env'
 export type { ErrorHandlerDependencies, ErrorTranslator } from './error-handler'
 export { createErrorHandler, createNotFoundHandler } from './error-handler'
 export type {
