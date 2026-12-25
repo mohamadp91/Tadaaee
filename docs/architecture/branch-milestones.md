@@ -44,7 +44,7 @@ file, so changing it later is cheap.
 | 3      | Token lifetimes, session policy, cookie `SameSite` and domain | 15 min / 7 days, Lax, host-only                                                                                                               |
 | 3      | Email provider for verification codes                         | Not needed                                                                                                                                    |
 | 4      | Content model, Persian search approach, media policy          | Not assumed                                                                                                                                   |
-| 5      | Moderation policy and spam controls, OpenAPI approach         | Not assumed                                                                                                                                   |
+| 5      | Moderation policy and spam controls, OpenAPI approach         | Guest comments, pre-moderated. Ratings 1–5, one per browser. Hand-written OpenAPI checked by a test                                           |
 
 Also decided for branch 2: UUIDv7 primary keys, migrations as a separate deployment step, and no
 Docker files in the repository for now.

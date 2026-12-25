@@ -10,6 +10,7 @@ export interface HttpConfig {
   readonly bodyLimitBytes: number
   readonly corsAllowedOrigins: readonly string[]
   readonly trustIncomingRequestId: boolean
+  readonly trustProxy: boolean
   readonly healthCheckTimeoutMs: number
   readonly shutdownTimeoutMs: number
 }

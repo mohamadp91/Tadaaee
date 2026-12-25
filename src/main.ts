@@ -9,6 +9,7 @@ import {
   createEditorialModules,
   createHealthModule,
   createSiteModules,
+  createCommunityModules,
   type ReadinessCheck,
 } from '@/api'
 import { type AppConfig, type EnvSource, loadConfig, type SecretProvider } from '@/common/config'
@@ -31,6 +32,7 @@ import { locale, requestId, requestLogger } from '@/common/middleware'
 import {
   corsPolicy,
   requestBodyLimit,
+  rateLimit,
   requireContentType,
   securityHeaders,
 } from '@/common/security'
@@ -104,6 +106,13 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
   app.use('*', corsPolicy({ allowedOrigins: config.http.corsAllowedOrigins }))
   app.use('*', exceptUpload(requestBodyLimit({ maxBytes: config.http.bodyLimitBytes })))
   app.use(`${API_V1_BASE_PATH}/*`, exceptUpload(requireContentType(['application/json'])))
+  const limit = (max: number, minutes: number) =>
+    rateLimit({ max, windowMs: minutes * 60_000, trustProxy: config.http.trustProxy })
+  const PUBLIC = `${API_V1_BASE_PATH}/public`
+  app.on('POST', `${API_V1_BASE_PATH}/admin/auth/sign-in`, limit(30, 15))
+  app.on('POST', `${PUBLIC}/content/:slug/comments`, limit(5, 10))
+  app.on('PUT', `${PUBLIC}/content/:slug/rating`, limit(30, 10))
+  app.on('GET', `${PUBLIC}/search`, limit(60, 1))
 
   const auth = createAuthModule(database.db, createAuditRecorder(database.db), {
     jwtSecret: config.auth.jwtSecret,
@@ -126,6 +135,9 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
       auth.userModule,
       auth.profileModule,
       ...createSiteModules(database.db, createAuditRecorder(database.db), auth),
+      ...createCommunityModules(database.db, createAuditRecorder(database.db), auth, {
+        secureCookies: config.environment === 'production',
+      }),
       ...createEditorialModules(database.db, createAuditRecorder(database.db), storage, auth),
       ...(options.modules ?? []),
     ]),

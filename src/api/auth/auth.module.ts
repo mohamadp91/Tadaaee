@@ -17,11 +17,11 @@ export function createAuthModule(db: Database, audit: AuditRecorder, options: Au
     module: { basePath: '/admin/auth', routes },
     userModule: {
       basePath: '/admin/users',
-      routes: createUserRoutes(userService, authenticate),
+      routes: createUserRoutes(userService, { authenticate, csrf }),
     },
     profileModule: {
       basePath: '/admin/profile',
-      routes: createProfileRoutes(userService, authenticate),
+      routes: createProfileRoutes(userService, { authenticate, csrf }),
     },
     authenticate,
     csrf,

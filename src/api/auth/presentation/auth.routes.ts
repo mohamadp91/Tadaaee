@@ -91,7 +91,10 @@ export function createAuthRoutes(service: AuthService, options: AuthRoutesOption
     return ok(c, { user: result.user, csrfToken })
   })
 
-  routes.post('/refresh', csrf.protect, async (c) => {
+  routes.post('/refresh', async (c) => {
+    const origin = c.req.header('origin')
+    if (origin === undefined || !options.allowedOrigins.includes(origin)) throw new ForbiddenError()
+
     const token = getCookie(c, refreshCookie)
     if (!token) throw new UnauthenticatedError()
 

@@ -47,6 +47,7 @@ export function createCsrf(options: CsrfOptions): Csrf {
     },
 
     protect: (async (c, next) => {
+      if (['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) return next()
       const origin = c.req.header('origin')
       if (origin === undefined || !options.allowedOrigins.includes(origin)) {
         throw new ForbiddenError()

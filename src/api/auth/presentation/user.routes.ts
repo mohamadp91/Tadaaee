@@ -2,10 +2,15 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { type AppEnv, created, noContent, ok, validate } from '@/common/http'
-import { requirePermission } from '@/common/security'
+import { type Csrf, requirePermission } from '@/common/security'
 
 import type { UserService } from '../application/user.service'
 import type { MiddlewareHandler } from 'hono'
+
+interface Guards {
+  readonly authenticate: MiddlewareHandler<AppEnv>
+  readonly csrf: Csrf
+}
 
 const role = z.enum(['admin', 'writer', 'user'])
 const userId = z.uuid()
@@ -27,9 +32,9 @@ const updateUserBody = z
 
 const passwordBody = z.strictObject({ password: z.string().min(12).max(128) })
 
-export function createUserRoutes(service: UserService, authenticate: MiddlewareHandler<AppEnv>) {
+export function createUserRoutes(service: UserService, { authenticate, csrf }: Guards) {
   const routes = new Hono<AppEnv>()
-  routes.use('*', authenticate, requirePermission('users.manage'))
+  routes.use('*', authenticate, requirePermission('users.manage'), csrf.protect)
 
   routes.get('/', async (c) => ok(c, { items: await service.list() }))
 
@@ -81,9 +86,9 @@ const changePasswordBody = z.strictObject({
   password: z.string().min(12).max(128),
 })
 
-export function createProfileRoutes(service: UserService, authenticate: MiddlewareHandler<AppEnv>) {
+export function createProfileRoutes(service: UserService, { authenticate, csrf }: Guards) {
   const routes = new Hono<AppEnv>()
-  routes.use('*', authenticate)
+  routes.use('*', authenticate, csrf.protect)
 
   routes.patch('/', validate('json', profileBody), async (c) =>
     ok(c, {
