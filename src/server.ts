@@ -1,6 +1,7 @@
 import { type Application, buildApplication } from '@/main'
 
 const BODY_LIMIT_SLACK_BYTES = 64 * 1024
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 const IDLE_TIMEOUT_SECONDS = 30
 
 function fail(message: string): never {
@@ -31,7 +32,8 @@ const server = Bun.serve({
   hostname: config.http.host,
   port: config.http.port,
   fetch: app.fetch,
-  maxRequestBodySize: config.http.bodyLimitBytes + BODY_LIMIT_SLACK_BYTES,
+  maxRequestBodySize:
+    Math.max(config.http.bodyLimitBytes, MAX_UPLOAD_BYTES) + BODY_LIMIT_SLACK_BYTES,
   idleTimeout: IDLE_TIMEOUT_SECONDS,
   error(err) {
     logger.error({ event: 'server.error', err }, 'Unhandled server error')

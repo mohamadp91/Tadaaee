@@ -5,6 +5,7 @@ import { can } from '@/common/security'
 import { type FileStorage, generateStorageKey } from '@/common/storage'
 
 import type { MediaRepository } from '../infrastructure/media.repository'
+import { stripMetadata } from '../domain/strip-metadata'
 
 const startsWith = (bytes: Uint8Array, signature: number[], offset = 0) =>
   signature.every((value, index) => bytes[offset + index] === value)
@@ -12,16 +13,16 @@ const startsWith = (bytes: Uint8Array, signature: number[], offset = 0) =>
 /** The file's own signature decides its type, never the client's header. */
 function detect(bytes: Uint8Array) {
   if (startsWith(bytes, [0xff, 0xd8, 0xff])) {
-    return { contentType: 'image/jpeg', extension: 'jpg' }
+    return { contentType: 'image/jpeg', extension: 'jpg' as const }
   }
   if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
-    return { contentType: 'image/png', extension: 'png' }
+    return { contentType: 'image/png', extension: 'png' as const }
   }
   if (
     startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) &&
     startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)
   ) {
-    return { contentType: 'image/webp', extension: 'webp' }
+    return { contentType: 'image/webp', extension: 'webp' as const }
   }
   return undefined
 }
@@ -46,13 +47,14 @@ export function createMediaService(repository: MediaRepository, storage: FileSto
       const type = detect(bytes)
       if (!type) throw new UnsupportedMediaTypeError()
 
+      const clean = stripMetadata(bytes, type.extension)
       const key = generateStorageKey({ prefix: 'media', extension: type.extension })
-      await storage.put({ key, body: bytes, contentType: type.contentType })
+      await storage.put({ key, body: clean, contentType: type.contentType })
       try {
         return await repository.insert({
           storageKey: key,
           contentType: type.contentType,
-          size: bytes.byteLength,
+          size: clean.byteLength,
           createdBy: actor.userId,
         })
       } catch (error) {

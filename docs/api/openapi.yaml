@@ -1,0 +1,136 @@
+openapi: 3.1.0
+info: { title: Tadaee API, version: 1.0.0 }
+servers: [{ url: /api/v1 }]
+security: [{ session: [] }]
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-tadaee_access
+      description: Writes also need the X-CSRF-Token header
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    slug: { name: slug, in: path, required: true, schema: { type: string } }
+paths:
+  /health/live:
+    get: { summary: Liveness, security: [] }
+  /health/ready:
+    get: { summary: Readiness, security: [] }
+  /admin/auth/sign-in:
+    post: { summary: Sign in, security: [] }
+  /admin/auth/refresh:
+    post: { summary: Rotate tokens using the refresh cookie, security: [] }
+  /admin/auth/logout:
+    post: { summary: Sign out }
+  /admin/auth/me:
+    get: { summary: Current user }
+  /admin/users:
+    get: { summary: List users }
+    post: { summary: Create a user }
+  /admin/users/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get: { summary: Read a user }
+    patch: { summary: Update a user }
+  /admin/users/{id}/password:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put: { summary: Reset a password }
+  /admin/profile:
+    patch: { summary: Change own name }
+    put: { summary: Change own password }
+  /admin/site-settings:
+    get: { summary: Read settings }
+    put: { summary: Replace settings }
+  /admin/content:
+    get: { summary: List content }
+    post: { summary: Create a draft }
+  /admin/content/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get: { summary: Read for editing }
+    patch: { summary: Update with a version number }
+    delete: { summary: Delete unpublished content }
+  /admin/content/{id}/publish:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post: { summary: Publish }
+  /admin/content/{id}/unpublish:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post: { summary: Return to draft }
+  /admin/content/{id}/archive:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post: { summary: Archive }
+  /admin/content/{id}/terms:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put: { summary: Set categories and tags }
+  /admin/authors:
+    get: { summary: List authors }
+    post: { summary: Create an author }
+  /admin/authors/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    patch: { summary: Update an author }
+  /admin/media:
+    get: { summary: List images }
+    post: { summary: Upload a JPEG or PNG or WebP image up to 5 MB }
+  /admin/media/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    patch: { summary: Set alt text }
+    delete: { summary: Delete an unused image }
+  /admin/media/{id}/file:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get: { summary: Preview an image }
+  /admin/categories:
+    get: { summary: List categories }
+    post: { summary: Create a category }
+  /admin/categories/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    patch: { summary: Update a category }
+    delete: { summary: Delete a category }
+  /admin/tags:
+    get: { summary: List tags }
+    post: { summary: Create a tag }
+  /admin/tags/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    patch: { summary: Update a tag }
+    delete: { summary: Delete a tag }
+  /admin/comments:
+    get: { summary: Moderation queue }
+  /admin/comments/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    patch: { summary: Set comment status }
+    delete: { summary: Delete a comment }
+  /admin/ratings:
+    get: { summary: List ratings }
+  /admin/ratings/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete: { summary: Delete a rating }
+  /public/site:
+    get: { summary: Site settings, security: [] }
+  /public/media/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get: { summary: Image used by published content or an author, security: [] }
+  /public/categories:
+    get: { summary: Categories, security: [] }
+  /public/tags:
+    get: { summary: Tags, security: [] }
+  /public/content:
+    get: { summary: Published content, security: [] }
+  /public/content/{slug}:
+    parameters: [{ $ref: "#/components/parameters/slug" }]
+    get: { summary: One published item, security: [] }
+  /public/content/{slug}/comments:
+    parameters: [{ $ref: "#/components/parameters/slug" }]
+    get: { summary: Approved comments, security: [] }
+    post: { summary: Submit a comment, security: [] }
+  /public/content/{slug}/rating:
+    parameters: [{ $ref: "#/components/parameters/slug" }]
+    get: { summary: Rating summary, security: [] }
+    put: { summary: Rate from 1 to 5, security: [] }
+  /public/search:
+    get: { summary: Persian search, security: [] }
+  /public/team:
+    get: { summary: Team, security: [] }
+  /public/authors/{slug}:
+    parameters: [{ $ref: "#/components/parameters/slug" }]
+    get: { summary: Author profile, security: [] }
+  /public/authors/{slug}/content:
+    parameters: [{ $ref: "#/components/parameters/slug" }]
+    get: { summary: Published work by an author, security: [] }

@@ -1,7 +1,7 @@
 export { API_V1_BASE_PATH, createApiV1 } from './create-api-v1'
 export { createAuditRecorder } from './audit'
 export { createAdmin, createAuthModule } from './auth'
-export { createEditorialModules } from './editorial'
+export { createCommunityModules, createEditorialModules } from './editorial'
 export { createSiteModules } from './site'
 export type { HealthModuleOptions, ReadinessCheck } from './health'
 export { createHealthModule } from './health'

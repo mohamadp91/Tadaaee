@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
 import { sql } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
@@ -106,7 +107,17 @@ export function createDatabase(
     }
 
     case 'pglite': {
-      const client = new PGlite(config.dataDir)
+      const clientPromise = PGlite.create(config.dataDir, { extensions: { pg_trgm } })
+      const client = new Proxy({} as PGlite, {
+        get(_target, property) {
+          if (property === 'then') return undefined
+          return (...args: unknown[]) =>
+            clientPromise.then((instance) => {
+              const value = Reflect.get(instance, property, instance) as unknown
+              return typeof value === 'function' ? value.apply(instance, args) : value
+            })
+        },
+      })
       const db = drizzlePglite(client, { casing: 'snake_case' })
 
       return connectionFor(config, options, db, {

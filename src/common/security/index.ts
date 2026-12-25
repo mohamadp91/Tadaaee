@@ -1,6 +1,7 @@
 export type { BodyLimitOptions } from './body-limit'
 export { requestBodyLimit } from './body-limit'
 export { requireContentType } from './content-type'
+export { rateLimit } from './rate-limit'
 export type { CorsOptions } from './cors'
 export { corsPolicy } from './cors'
 export type { SecurityHeadersOptions } from './security-headers'

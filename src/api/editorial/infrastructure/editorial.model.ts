@@ -89,5 +89,8 @@ export const contentTerms = pgTable(
       .notNull()
       .references(() => terms.id, { onDelete: 'cascade' }),
   },
-  (table) => [primaryKey({ columns: [table.contentId, table.termId] })],
+  (table) => [
+    primaryKey({ columns: [table.contentId, table.termId] }),
+    index('content_terms_term_idx').on(table.termId),
+  ],
 )
