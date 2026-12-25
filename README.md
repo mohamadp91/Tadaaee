@@ -67,6 +67,8 @@ its value. An empty value counts as unset. See `.env.example` for a ready-to-cop
 | `SHUTDOWN_TIMEOUT_MS`       | `10000`     | Time allowed for graceful shutdown                                      |
 | `I18N_LOCALES`              | `fa,en`     | Supported locales                                                       |
 | `I18N_DEFAULT_LOCALE`       | `fa`        | Must be one of `I18N_LOCALES`                                           |
+| `AUTH_JWT_SECRET`           | generated   | At least 32 characters. Required in production                          |
+| `AUTH_CSRF_SECRET`          | generated   | At least 32 characters. Required in production                          |
 
 ### Database, cache, and storage variables
 
@@ -117,10 +119,29 @@ Never edit a migration that has been applied. Add a new one.
 
 Everything is under `/api/v1`.
 
-| Method | Path                   | Purpose                                               |
-| ------ | ---------------------- | ----------------------------------------------------- |
-| GET    | `/api/v1/health/live`  | Liveness: the process is running                      |
-| GET    | `/api/v1/health/ready` | Readiness: dependencies can serve traffic. 503 if not |
+| Method     | Path                               | Purpose                                               |
+| ---------- | ---------------------------------- | ----------------------------------------------------- |
+| GET        | `/api/v1/health/live`              | Liveness: the process is running                      |
+| GET        | `/api/v1/health/ready`             | Readiness: dependencies can serve traffic. 503 if not |
+| POST       | `/api/v1/admin/auth/sign-in`       | Sign in                                               |
+| POST       | `/api/v1/admin/auth/refresh`       | Rotate the session tokens                             |
+| POST       | `/api/v1/admin/auth/logout`        | End the session                                       |
+| GET        | `/api/v1/admin/auth/me`            | Current user                                          |
+| GET, POST  | `/api/v1/admin/users`              | List and create users                                 |
+| GET, PATCH | `/api/v1/admin/users/:id`          | Read and update a user                                |
+| PUT        | `/api/v1/admin/users/:id/password` | Reset a user's password                               |
+| PATCH      | `/api/v1/admin/profile`            | Change your own name                                  |
+| PUT        | `/api/v1/admin/profile/password`   | Change your own password                              |
+
+## First admin
+
+After `npm run db:migrate`:
+
+```bash
+read -rs ADMIN_PASSWORD && export ADMIN_PASSWORD
+ADMIN_EMAIL=you@example.com npm run admin:create
+unset ADMIN_PASSWORD
+```
 
 Every JSON response uses one envelope. Messages are localized from `Accept-Language`; the `code`
 is stable and never translated.

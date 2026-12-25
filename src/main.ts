@@ -115,6 +115,8 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
         checkTimeoutMs: config.http.healthCheckTimeoutMs,
       }),
       auth.module,
+      auth.userModule,
+      auth.profileModule,
       ...(options.modules ?? []),
     ]),
   )

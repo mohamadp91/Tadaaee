@@ -3,13 +3,29 @@ import type { Database } from '@/common/database'
 
 import { createAuthService } from './application/auth.service'
 import { createAdminAccount } from './application/create-admin'
+import { createUserService } from './application/user.service'
 import { createAuthRepository } from './infrastructure/auth.repository'
+import { createUserRepository } from './infrastructure/user.repository'
 import { type AuthRoutesOptions, createAuthRoutes } from './presentation/auth.routes'
+import { createProfileRoutes, createUserRoutes } from './presentation/user.routes'
 
 export function createAuthModule(db: Database, audit: AuditRecorder, options: AuthRoutesOptions) {
   const service = createAuthService(createAuthRepository(db), audit)
   const { routes, authenticate, csrf } = createAuthRoutes(service, options)
-  return { module: { basePath: '/admin/auth', routes }, authenticate, csrf }
+  const userService = createUserService(createUserRepository(db), audit)
+  return {
+    module: { basePath: '/admin/auth', routes },
+    userModule: {
+      basePath: '/admin/users',
+      routes: createUserRoutes(userService, authenticate),
+    },
+    profileModule: {
+      basePath: '/admin/profile',
+      routes: createProfileRoutes(userService, authenticate),
+    },
+    authenticate,
+    csrf,
+  }
 }
 
 export function createAdmin(db: Database, input: Parameters<typeof createAdminAccount>[1]) {
