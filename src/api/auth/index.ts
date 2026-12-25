@@ -1,1 +1,1 @@
-export { createAdmin, createAuthModule } from './auth.module'
+export { createAdmin, createAuthModule, deleteDeadSessions } from './auth.module'

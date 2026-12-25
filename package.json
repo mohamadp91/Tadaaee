@@ -18,6 +18,7 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun scripts/db-migrate.ts",
+    "db:cleanup": "bun scripts/db-cleanup.ts",
     "admin:create": "bun scripts/create-admin.ts",
     "db:check": "drizzle-kit check",
     "test": "npm run test:unit && npm run test:integration && npm run test:e2e",
