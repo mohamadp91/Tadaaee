@@ -104,5 +104,6 @@ export const poem = (slug: string, authorId: string, title = slug) => ({
   slug,
   title,
   authorId,
+  postType: 'shabahang',
   body: { version: 1, type: 'poem', stanzas: [{ lines: ['سطر اول', 'سطر دوم'] }] },
 })

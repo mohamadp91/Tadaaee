@@ -43,6 +43,13 @@
       "when": 1798240011049,
       "tag": "0005_lumpy_the_professor",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798497184512,
+      "tag": "0006_powerful_pete_wisdom",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import { type Csrf, requirePermission } from '@/common/security'
 
 import type { EditorialService } from '../application/editorial.service'
 import { bodySchema, slugSchema } from '../domain/body'
+import { postTypeSchema } from '../domain/post-type'
 import { searchTokens } from '../domain/search-text'
 
 export interface Guards {
@@ -22,6 +23,7 @@ const draftShape = {
   title: z.string().trim().min(1).max(200),
   summary: z.string().trim().max(500).nullable().optional(),
   body: bodySchema,
+  postType: postTypeSchema,
   authorId: z.uuid(),
   coverMediaId: z.uuid().nullable().optional(),
 }
@@ -44,6 +46,7 @@ const authorShape = {
 const adminQuery = z.strictObject({
   ...pageQueryShape,
   status: z.enum(['draft', 'published', 'archived']).optional(),
+  postType: postTypeSchema.optional(),
 })
 
 export function createContentRoutes(service: EditorialService, { authenticate, csrf }: Guards) {
@@ -119,11 +122,15 @@ export function createPublicRoutes(service: EditorialService) {
     ...pageQueryShape,
     category: slugSchema.optional(),
     tag: slugSchema.optional(),
+    postType: postTypeSchema.optional(),
   })
 
   routes.get('/content', validate('query', publicQuery), async (c) => {
-    const { limit, cursor, category, tag } = c.req.valid('query')
-    return paginated(c, await service.listPublished(limit, cursor, undefined, { category, tag }))
+    const { limit, cursor, category, tag, postType } = c.req.valid('query')
+    return paginated(
+      c,
+      await service.listPublished(limit, cursor, undefined, { category, tag, postType }),
+    )
   })
   routes.get('/content/:slug', validate('param', slugParam), async (c) =>
     ok(c, await service.getPublished(c.req.valid('param').slug)),
@@ -137,6 +144,7 @@ export function createPublicRoutes(service: EditorialService) {
       return paginated(c, await service.listPublished(limit, cursor, undefined, { search }))
     },
   )
+  routes.get('/post-types', async (c) => ok(c, await service.postTypeCounts()))
   routes.get('/team', async (c) => ok(c, await service.listTeam()))
   routes.get('/authors/:slug', validate('param', slugParam), async (c) =>
     ok(c, await service.getAuthor(c.req.valid('param').slug)),

@@ -58,6 +58,7 @@ describe('publishing', () => {
       slug: 'چراغ',
       title: 'چراغ',
       authorId: author.id,
+      postType: 'shabahang',
       body: { version: 1, type: 'poem', stanzas: [{ lines: ['سطر اول', 'سطر دوم'] }] },
     }
     const item = await send('POST', '/content', draft)

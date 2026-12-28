@@ -32,6 +32,7 @@ describe('media', () => {
       slug: 'story',
       title: 'Story',
       authorId: author.data.id,
+      postType: 'ravi',
       body: {
         version: 1,
         type: 'story',
