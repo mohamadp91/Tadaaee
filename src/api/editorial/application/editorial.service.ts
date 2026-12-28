@@ -6,6 +6,7 @@ import { decodeCursor, encodeCursor, toPage } from '@/common/pagination'
 import { can } from '@/common/security'
 
 import { buildSearchText } from '../domain/search-text'
+import { matchesBody, POST_TYPES, type PostType } from '../domain/post-type'
 import { type Body, hasText, mediaIdsOf } from '../domain/body'
 import type { MediaRepository } from '../infrastructure/media.repository'
 import type { EditorialRepository } from '../infrastructure/editorial.repository'
@@ -25,11 +26,18 @@ export interface Draft {
   title: string
   summary?: string | null
   body: Body
+  postType: PostType
   authorId: string
   coverMediaId?: string | null
 }
 
 const stale = () => new ConflictError({ code: 'CONTENT_VERSION_CONFLICT' })
+
+function assertPostType(postType: PostType, bodyType: Body['type']) {
+  if (!matchesBody(postType, bodyType)) {
+    throw new ConflictError({ code: 'POST_TYPE_BODY_MISMATCH' })
+  }
+}
 const after = (cursor?: string) => (cursor ? decodeCursor(cursor) : undefined)
 
 export function createEditorialService(
@@ -73,10 +81,18 @@ export function createEditorialService(
     audit.record({ actorId: actor.userId, action, targetType: 'content', targetId, requestId }, tx)
 
   return {
-    async list(actor: Principal, query: { limit: number; cursor?: string; status?: Status }) {
+    async list(
+      actor: Principal,
+      query: {
+        limit: number
+        cursor?: string
+        status?: Status
+        postType?: PostType
+      },
+    ) {
       const createdBy = can(actor.role, 'content.update.any') ? undefined : actor.userId
       const rows = await repository.listContent(
-        { createdBy, status: query.status },
+        { createdBy, status: query.status, postType: query.postType },
         query.limit,
         after(query.cursor),
       )
@@ -87,6 +103,7 @@ export function createEditorialService(
 
     async create(actor: Principal, draft: Draft, requestId: string) {
       await checkAuthor(actor, draft.authorId)
+      assertPostType(draft.postType, draft.body.type)
       await checkMedia(draft)
       return repository.transaction(async (tx) => {
         const item = await repository.insertContent(tx, {
@@ -108,6 +125,7 @@ export function createEditorialService(
       requestId: string,
     ) {
       const item = await owned(actor, id)
+      assertPostType(changes.postType ?? item.postType, item.type)
       if (changes.authorId) await checkAuthor(actor, changes.authorId)
       await checkMedia(changes)
       if (changes.body && changes.body.type !== item.type) {
@@ -190,7 +208,7 @@ export function createEditorialService(
       limit: number,
       cursor?: string,
       authorSlug?: string,
-      filter: { category?: string; tag?: string; search?: string[] } = {},
+      filter: { category?: string; tag?: string; search?: string[]; postType?: PostType } = {},
     ) {
       const author = authorSlug ? await repository.findPublicAuthor(authorSlug) : undefined
       if (authorSlug && !author) throw new NotFoundError()
@@ -198,6 +216,12 @@ export function createEditorialService(
       return toPage(rows, limit, (row) =>
         encodeCursor({ id: row.id, createdAt: row.publishedAt ?? new Date(0) }),
       )
+    },
+
+    async postTypeCounts() {
+      const rows = await repository.countPublishedByPostType()
+      const counts = new Map(rows.map((row) => [row.postType, row.count]))
+      return POST_TYPES.map((postType) => ({ postType, count: counts.get(postType) ?? 0 }))
     },
 
     async getPublished(slug: string) {

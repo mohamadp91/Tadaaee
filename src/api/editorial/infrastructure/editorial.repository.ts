@@ -9,6 +9,8 @@ import {
 } from '@/common/database'
 import type { CursorKey } from '@/common/pagination'
 
+import type { PostType } from '../domain/post-type'
+
 import { authors, content, contentTerms, terms } from './editorial.model'
 
 type ContentInsert = typeof content.$inferInsert
@@ -17,6 +19,7 @@ type AuthorInsert = typeof authors.$inferInsert
 const publicFields = {
   id: content.id,
   type: content.type,
+  postType: content.postType,
   slug: content.slug,
   title: content.title,
   summary: content.summary,
@@ -93,7 +96,11 @@ export function createEditorialRepository(db: Database) {
     },
 
     listContent(
-      filter: { createdBy?: string; status?: 'draft' | 'published' | 'archived' },
+      filter: {
+        createdBy?: string
+        status?: 'draft' | 'published' | 'archived'
+        postType?: PostType
+      },
       limit: number,
       cursor: CursorKey | undefined,
     ) {
@@ -101,6 +108,7 @@ export function createEditorialRepository(db: Database) {
         .select({
           id: content.id,
           type: content.type,
+          postType: content.postType,
           status: content.status,
           slug: content.slug,
           title: content.title,
@@ -113,6 +121,7 @@ export function createEditorialRepository(db: Database) {
           and(
             filter.createdBy ? eq(content.createdBy, filter.createdBy) : undefined,
             filter.status ? eq(content.status, filter.status) : undefined,
+            filter.postType ? eq(content.postType, filter.postType) : undefined,
             keysetCondition(content, 'desc', cursor),
           ),
         )
@@ -152,7 +161,7 @@ export function createEditorialRepository(db: Database) {
       limit: number,
       cursor: CursorKey | undefined,
       authorId?: string,
-      filter: { category?: string; tag?: string; search?: string[] } = {},
+      filter: { category?: string; tag?: string; search?: string[]; postType?: PostType } = {},
     ) {
       const order = { createdAt: content.publishedAt, id: content.id }
       return db
@@ -165,6 +174,7 @@ export function createEditorialRepository(db: Database) {
             authorId ? eq(content.authorId, authorId) : undefined,
             filter.category ? hasTerm('category', filter.category) : undefined,
             filter.tag ? hasTerm('tag', filter.tag) : undefined,
+            filter.postType ? eq(content.postType, filter.postType) : undefined,
             ...(filter.search ?? []).map((token) =>
               ilike(content.searchText, `%${token.replace(/[\\%_]/g, '\\$&')}%`),
             ),
@@ -173,6 +183,14 @@ export function createEditorialRepository(db: Database) {
         )
         .orderBy(...keysetOrder(order, 'desc'))
         .limit(limit + 1)
+    },
+
+    countPublishedByPostType() {
+      return db
+        .select({ postType: content.postType, count: sql<number>`count(*)`.mapWith(Number) })
+        .from(content)
+        .where(eq(content.status, 'published'))
+        .groupBy(content.postType)
     },
 
     async findPublished(slug: string) {

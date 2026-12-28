@@ -113,6 +113,8 @@ paths:
     get: { summary: Tags, security: [] }
   /public/content:
     get: { summary: Published content, security: [] }
+  /public/post-types:
+    get: { summary: Published count for each post type, security: [] }
   /public/content/{slug}:
     parameters: [{ $ref: "#/components/parameters/slug" }]
     get: { summary: One published item, security: [] }

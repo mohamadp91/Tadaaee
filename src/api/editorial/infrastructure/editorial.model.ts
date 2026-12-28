@@ -1,4 +1,5 @@
 import {
+  check,
   index,
   integer,
   jsonb,
@@ -11,9 +12,12 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 
+import { sql } from 'drizzle-orm'
+
 import { idColumn, timestamps } from '@/common/database'
 
 import type { Body } from '../domain/body'
+import type { PostType } from '../domain/post-type'
 
 export const media = pgTable('media', {
   id: idColumn(),
@@ -54,6 +58,7 @@ export const content = pgTable(
   {
     id: idColumn(),
     type: varchar({ length: 16 }).$type<Body['type']>().notNull(),
+    postType: varchar({ length: 16 }).$type<PostType>().notNull(),
     status: varchar({ length: 16 })
       .$type<'draft' | 'published' | 'archived'>()
       .notNull()
@@ -76,6 +81,15 @@ export const content = pgTable(
     index('content_public_idx').on(table.status, table.publishedAt, table.id),
     index('content_author_idx').on(table.authorId, table.status, table.publishedAt),
     index('content_admin_idx').on(table.createdBy, table.createdAt, table.id),
+    index('content_post_type_idx').on(table.postType, table.status, table.publishedAt, table.id),
+    check(
+      'content_post_type_valid',
+      sql`${table.postType} in ('shabzi', 'ravi', 'daricheh', 'hezartu', 'panjareh', 'qafaseh', 'shabahang', 'karaneh', 'others')`,
+    ),
+    check(
+      'content_post_type_body',
+      sql`(${table.postType} = 'shabahang') = (${table.type} = 'poem')`,
+    ),
   ],
 )
 
