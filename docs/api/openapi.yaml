@@ -115,6 +115,8 @@ paths:
     get: { summary: Published content, security: [] }
   /public/post-types:
     get: { summary: Published count for each post type, security: [] }
+  /public/popular:
+    get: { summary: Highest rated published content, security: [] }
   /public/content/{slug}:
     parameters: [{ $ref: "#/components/parameters/slug" }]
     get: { summary: One published item, security: [] }

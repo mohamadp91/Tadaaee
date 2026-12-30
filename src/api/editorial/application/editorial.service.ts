@@ -71,6 +71,14 @@ export function createEditorialService(
     }
   }
 
+  async function withTerms<T extends { id: string }>(items: readonly T[]) {
+    const rows = await repository.findTermsFor(items.map((item) => item.id))
+    return items.map((item) => ({
+      ...item,
+      terms: rows.filter((row) => row.contentId === item.id).map(({ contentId, ...term }) => term),
+    }))
+  }
+
   const record = (
     tx: Transaction,
     actor: Principal,
@@ -99,7 +107,10 @@ export function createEditorialService(
       return toPage(rows, query.limit, encodeCursor)
     },
 
-    get: owned,
+    async get(actor: Principal, id: string) {
+      const item = await owned(actor, id)
+      return { ...item, termIds: await repository.findTermIds(id) }
+    },
 
     async create(actor: Principal, draft: Draft, requestId: string) {
       await checkAuthor(actor, draft.authorId)
@@ -213,9 +224,10 @@ export function createEditorialService(
       const author = authorSlug ? await repository.findPublicAuthor(authorSlug) : undefined
       if (authorSlug && !author) throw new NotFoundError()
       const rows = await repository.listPublished(limit, after(cursor), author?.id, filter)
-      return toPage(rows, limit, (row) =>
+      const page = toPage(rows, limit, (row) =>
         encodeCursor({ id: row.id, createdAt: row.publishedAt ?? new Date(0) }),
       )
+      return { ...page, items: await withTerms(page.items) }
     },
 
     async postTypeCounts() {
@@ -227,7 +239,12 @@ export function createEditorialService(
     async getPublished(slug: string) {
       const item = await repository.findPublished(slug)
       if (!item) throw new NotFoundError()
-      return item
+      const [result] = await withTerms([item])
+      return result
+    },
+
+    async listPopular(limit: number, postType?: PostType) {
+      return withTerms(await repository.listPopular(limit, postType))
     },
 
     async getAuthor(slug: string) {

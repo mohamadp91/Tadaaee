@@ -1,4 +1,4 @@
-import { and, eq, ilike, inArray, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, ilike, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 
 import {
   type Database,
@@ -11,6 +11,7 @@ import type { CursorKey } from '@/common/pagination'
 
 import type { PostType } from '../domain/post-type'
 
+import { ratings } from './community.model'
 import { authors, content, contentTerms, terms } from './editorial.model'
 
 type ContentInsert = typeof content.$inferInsert
@@ -89,6 +90,30 @@ export function createEditorialRepository(db: Database) {
         .from(authors)
         .where(isNotNull(authors.teamTitle))
         .orderBy(authors.teamOrder, authors.name),
+
+    async findTermIds(contentId: string) {
+      const rows = await db
+        .select({ termId: contentTerms.termId })
+        .from(contentTerms)
+        .where(eq(contentTerms.contentId, contentId))
+      return rows.map((row) => row.termId)
+    },
+
+    findTermsFor(contentIds: string[]) {
+      if (contentIds.length === 0) return []
+      return db
+        .select({
+          contentId: contentTerms.contentId,
+          id: terms.id,
+          kind: terms.kind,
+          slug: terms.slug,
+          name: terms.name,
+        })
+        .from(contentTerms)
+        .innerJoin(terms, eq(terms.id, contentTerms.termId))
+        .where(inArray(contentTerms.contentId, contentIds))
+        .orderBy(terms.name)
+    },
 
     async findContent(id: string) {
       const [row] = await db.select().from(content).where(eq(content.id, id)).limit(1)
@@ -183,6 +208,24 @@ export function createEditorialRepository(db: Database) {
         )
         .orderBy(...keysetOrder(order, 'desc'))
         .limit(limit + 1)
+    },
+
+    listPopular(limit: number, postType?: PostType) {
+      const rank = sql`(sum(${ratings.score}) + 15.0) / (count(*) + 5)`
+      return db
+        .select(publicFields)
+        .from(content)
+        .innerJoin(authors, eq(authors.id, content.authorId))
+        .innerJoin(ratings, eq(ratings.contentId, content.id))
+        .where(
+          and(
+            eq(content.status, 'published'),
+            postType ? eq(content.postType, postType) : undefined,
+          ),
+        )
+        .groupBy(content.id, authors.id)
+        .orderBy(desc(rank), desc(content.publishedAt), desc(content.id))
+        .limit(limit)
     },
 
     countPublishedByPostType() {
