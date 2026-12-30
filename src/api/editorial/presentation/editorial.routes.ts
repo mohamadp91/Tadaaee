@@ -145,6 +145,20 @@ export function createPublicRoutes(service: EditorialService) {
     },
   )
   routes.get('/post-types', async (c) => ok(c, await service.postTypeCounts()))
+  routes.get(
+    '/popular',
+    validate(
+      'query',
+      z.strictObject({
+        limit: z.coerce.number().int().min(1).max(20).default(6),
+        postType: postTypeSchema.optional(),
+      }),
+    ),
+    async (c) => {
+      const { limit, postType } = c.req.valid('query')
+      return ok(c, await service.listPopular(limit, postType))
+    },
+  )
   routes.get('/team', async (c) => ok(c, await service.listTeam()))
   routes.get('/authors/:slug', validate('param', slugParam), async (c) =>
     ok(c, await service.getAuthor(c.req.valid('param').slug)),
