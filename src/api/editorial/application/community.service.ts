@@ -62,6 +62,40 @@ export function createCommunityService(repository: CommunityRepository, audit: A
     async ratings(limit: number, cursor?: string) {
       return toPage(await repository.listRatings(limit, after(cursor)), limit, encodeCursor)
     },
+    update(
+      actor: Principal,
+      id: string,
+      changes: { status?: CommentStatus; authorName?: string; body?: string },
+      requestId: string,
+    ) {
+      return moderate(actor, 'comment.updated', 'comment', id, requestId, (tx) =>
+        repository.updateComment(tx, id, changes),
+      )
+    },
+
+    async createByAdmin(
+      actor: Principal,
+      input: { contentId: string; authorName: string; body: string },
+      requestId: string,
+    ) {
+      if (!(await repository.contentExists(input.contentId))) throw new NotFoundError()
+      return repository.transaction(async (tx) => {
+        const comment = await repository.insertApproved(tx, input)
+        if (!comment) throw new Error('Insert returned no row')
+        await audit.record(
+          {
+            actorId: actor.userId,
+            action: 'comment.created',
+            targetType: 'comment',
+            targetId: comment.id,
+            requestId,
+          },
+          tx,
+        )
+        return comment
+      })
+    },
+
     setStatus(actor: Principal, id: string, status: CommentStatus, requestId: string) {
       return moderate(actor, `comment.${status}`, 'comment', id, requestId, (tx) =>
         repository.setCommentStatus(tx, id, status),

@@ -5,9 +5,9 @@ import type { Principal } from '@/common/http'
 import { decodeCursor, encodeCursor, toPage } from '@/common/pagination'
 import { can } from '@/common/security'
 
-import { buildSearchText } from '../domain/search-text'
+import { buildSearchText, buildSnippet, searchTokens } from '../domain/search-text'
 import { matchesBody, POST_TYPES, type PostType } from '../domain/post-type'
-import { type Body, hasText, mediaIdsOf } from '../domain/body'
+import { type Body, hasText, mediaRefsOf } from '../domain/body'
 import type { MediaRepository } from '../infrastructure/media.repository'
 import type { EditorialRepository } from '../infrastructure/editorial.repository'
 import type { TermRepository } from '../infrastructure/term.repository'
@@ -29,6 +29,16 @@ export interface Draft {
   postType: PostType
   authorId: string
   coverMediaId?: string | null
+  textAuthor?: string | null
+  seoTitle?: string | null
+  seoDescription?: string | null
+  media?: Array<{
+    alt?: string
+    caption?: string
+    credit?: string
+    durationSec?: number
+    pages?: number
+  }>
 }
 
 const stale = () => new ConflictError({ code: 'CONTENT_VERSION_CONFLICT' })
@@ -62,21 +72,36 @@ export function createEditorialService(
     }
   }
 
+  const MIME = { image: 'image/', audio: 'audio/', video: 'video/', pdf: 'application/pdf' }
+
   async function checkMedia(draft: Partial<Draft>) {
-    const ids = [...(draft.body ? mediaIdsOf(draft.body) : [])]
-    if (draft.coverMediaId) ids.push(draft.coverMediaId)
-    const unique = [...new Set(ids)]
-    if ((await media.countExisting(unique)) !== unique.length) {
-      throw new NotFoundError({ code: 'MEDIA_NOT_FOUND' })
-    }
+    const refs: { id: string; kind: keyof typeof MIME }[] = draft.body
+      ? mediaRefsOf(draft.body)
+      : []
+    if (draft.coverMediaId) refs.push({ id: draft.coverMediaId, kind: 'image' })
+    const found = await media.findMany(refs.map((ref) => ref.id))
+    const fits = refs.every((ref) =>
+      found.find((item) => item.id === ref.id)?.contentType.startsWith(MIME[ref.kind]),
+    )
+    if (!fits) throw new NotFoundError({ code: 'MEDIA_NOT_FOUND' })
   }
 
   async function withTerms<T extends { id: string }>(items: readonly T[]) {
-    const rows = await repository.findTermsFor(items.map((item) => item.id))
-    return items.map((item) => ({
-      ...item,
-      terms: rows.filter((row) => row.contentId === item.id).map(({ contentId, ...term }) => term),
-    }))
+    const [termRows, ratingRows] = await Promise.all([
+      repository.findTermsFor(items.map((item) => item.id)),
+      repository.findRatingsFor(items.map((item) => item.id)),
+    ])
+    return items.map((item) => {
+      const rating = ratingRows.find((row) => row.contentId === item.id)
+      return {
+        ...item,
+        ratingAverage: rating?.average ?? null,
+        ratingCount: rating?.count ?? 0,
+        terms: termRows
+          .filter((row) => row.contentId === item.id)
+          .map(({ contentId, ...term }) => term),
+      }
+    })
   }
 
   const record = (
@@ -224,7 +249,7 @@ export function createEditorialService(
       const author = authorSlug ? await repository.findPublicAuthor(authorSlug) : undefined
       if (authorSlug && !author) throw new NotFoundError()
       const rows = await repository.listPublished(limit, after(cursor), author?.id, filter)
-      const page = toPage(rows, limit, (row) =>
+      const page = toPage(rows, limit, (row: { id: string; publishedAt: Date | null }) =>
         encodeCursor({ id: row.id, createdAt: row.publishedAt ?? new Date(0) }),
       )
       return { ...page, items: await withTerms(page.items) }
@@ -251,6 +276,39 @@ export function createEditorialService(
       const author = await repository.findPublicAuthor(slug)
       if (!author) throw new NotFoundError()
       return author
+    },
+
+    async search(query: string, limit: number, cursor?: string, postType?: PostType) {
+      const rows = await repository.listPublished(limit, after(cursor), undefined, {
+        search: searchTokens(query),
+        postType,
+      })
+      const page = toPage(rows, limit, (row) =>
+        encodeCursor({ id: row.id, createdAt: row.publishedAt ?? new Date(0) }),
+      )
+      const bodies = await repository.findBodies(page.items.map((item) => item.id))
+      const items = (await withTerms(page.items)).map((item) => {
+        const body = bodies.find((row) => row.id === item.id)?.body
+        return { ...item, snippet: body ? buildSnippet(body, item.summary, query) : null }
+      })
+      return { ...page, items }
+    },
+
+    async searchCounts(query: string) {
+      const rows = await repository.countByPostType(searchTokens(query))
+      const typeCounts = POST_TYPES.map((postType) => ({
+        postType,
+        count: rows.find((row) => row.postType === postType)?.count ?? 0,
+      }))
+      return { total: typeCounts.reduce((sum, row) => sum + row.count, 0), typeCounts }
+    },
+
+    async statusCounts(actor: Principal) {
+      const createdBy = can(actor.role, 'content.update.any') ? undefined : actor.userId
+      const rows = await repository.countByStatus(createdBy)
+      const of = (status: Status) => rows.find((row) => row.status === status)?.count ?? 0
+      const counts = { draft: of('draft'), published: of('published'), archived: of('archived') }
+      return { total: counts.draft + counts.published + counts.archived, ...counts }
     },
 
     listTeam: repository.listTeam,

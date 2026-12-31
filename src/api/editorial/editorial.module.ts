@@ -24,11 +24,12 @@ export function createEditorialModules(
   audit: AuditRecorder,
   storage: FileStorage,
   guards: Guards,
+  isSiteMedia: (id: string) => Promise<boolean>,
 ) {
   const media = createMediaRepository(db)
   const terms = createTermRepository(db)
   const service = createEditorialService(createEditorialRepository(db), audit, media, terms)
-  const files = createMediaService(media, storage)
+  const files = createMediaService(media, storage, isSiteMedia)
   return [
     { basePath: '/admin/content', routes: createContentRoutes(service, guards) },
     { basePath: '/admin/authors', routes: createAuthorRoutes(service, guards) },

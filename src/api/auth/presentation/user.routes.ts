@@ -15,15 +15,30 @@ interface Guards {
 const role = z.enum(['admin', 'writer', 'user'])
 const userId = z.uuid()
 
+const name = z.string().trim().min(1).max(60).nullable().optional()
+
+const nameShape = {
+  firstName: name,
+  lastName: name,
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9]{7,15}$/)
+    .nullable()
+    .optional(),
+}
+
 const createUserBody = z.strictObject({
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
   password: z.string().min(12).max(128),
   displayName: z.string().trim().min(1).max(100),
   role,
+  ...nameShape,
 })
 
 const updateUserBody = z
   .strictObject({
+    ...nameShape,
     displayName: z.string().trim().min(1).max(100).optional(),
     role: role.optional(),
     active: z.boolean().optional(),
@@ -80,23 +95,19 @@ export function createUserRoutes(service: UserService, { authenticate, csrf }: G
   return routes
 }
 
-const profileBody = z.strictObject({ displayName: z.string().trim().min(1).max(100) })
-const changePasswordBody = z.strictObject({
-  currentPassword: z.string().min(1).max(128),
-  password: z.string().min(12).max(128),
-})
+const profileBody = z
+  .strictObject({ ...nameShape, displayName: z.string().trim().min(1).max(100).optional() })
+  .refine((body) => Object.keys(body).length > 0)
 
 export function createProfileRoutes(service: UserService, { authenticate, csrf }: Guards) {
   const routes = new Hono<AppEnv>()
   routes.use('*', authenticate, csrf.protect)
 
+  routes.get('/', async (c) => ok(c, await service.get(c.var.auth.userId)))
+
   routes.patch('/', validate('json', profileBody), async (c) =>
     ok(c, {
-      user: await service.updateProfile(
-        c.var.auth,
-        c.req.valid('json').displayName,
-        c.var.requestId,
-      ),
+      user: await service.updateProfile(c.var.auth, c.req.valid('json'), c.var.requestId),
     }),
   )
 
@@ -108,3 +119,8 @@ export function createProfileRoutes(service: UserService, { authenticate, csrf }
 
   return routes
 }
+
+const changePasswordBody = z.strictObject({
+  currentPassword: z.string().min(1).max(128),
+  password: z.string().min(12).max(128),
+})

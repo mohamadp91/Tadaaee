@@ -9,6 +9,7 @@ import {
   createEditorialModules,
   createHealthModule,
   createSiteModules,
+  createSiteMediaLookup,
   createCommunityModules,
   type ReadinessCheck,
 } from '@/api'
@@ -113,6 +114,7 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
   app.on('POST', `${PUBLIC}/content/:slug/comments`, limit(5, 10))
   app.on('PUT', `${PUBLIC}/content/:slug/rating`, limit(30, 10))
   app.on('GET', `${PUBLIC}/search`, limit(60, 1))
+  app.on('GET', `${PUBLIC}/search/counts`, limit(60, 1))
 
   const auth = createAuthModule(database.db, createAuditRecorder(database.db), {
     jwtSecret: config.auth.jwtSecret,
@@ -138,7 +140,13 @@ export function buildApplication(options: BuildApplicationOptions = {}): Applica
       ...createCommunityModules(database.db, createAuditRecorder(database.db), auth, {
         secureCookies: config.environment === 'production',
       }),
-      ...createEditorialModules(database.db, createAuditRecorder(database.db), storage, auth),
+      ...createEditorialModules(
+        database.db,
+        createAuditRecorder(database.db),
+        storage,
+        auth,
+        createSiteMediaLookup(database.db),
+      ),
       ...(options.modules ?? []),
     ]),
   )

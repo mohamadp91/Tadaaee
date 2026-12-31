@@ -23,7 +23,48 @@ const body = z.strictObject({
       }),
     )
     .max(10),
+  hero: z
+    .strictObject({
+      title: z.string().max(150),
+      text: z.string().max(1000),
+      mediaId: z.uuid().nullable(),
+    })
+    .optional(),
+  contact: z
+    .strictObject({
+      email: z.email().max(254).optional(),
+      phone: z.string().max(20).optional(),
+      telegram: z
+        .url({ protocol: /^https$/ })
+        .max(2048)
+        .optional(),
+      instagram: z
+        .url({ protocol: /^https$/ })
+        .max(2048)
+        .optional(),
+      eitaa: z
+        .url({ protocol: /^https$/ })
+        .max(2048)
+        .optional(),
+    })
+    .optional(),
+  defaultCovers: z.record(z.string().regex(/^[a-z]{1,16}$/), z.uuid()).optional(),
+  seo: z.strictObject({ title: z.string().max(100), description: z.string().max(200) }).optional(),
+  weeklyQuote: z
+    .strictObject({ text: z.string().max(1000), attribution: z.string().max(100) })
+    .nullable()
+    .optional(),
 })
+
+export function createSiteMediaLookup(db: Database) {
+  return async (mediaId: string): Promise<boolean> => {
+    const [row] = await db.select().from(siteSettings).where(eq(siteSettings.id, 1))
+    const data = row?.data
+    return (
+      data?.hero?.mediaId === mediaId || Object.values(data?.defaultCovers ?? {}).includes(mediaId)
+    )
+  }
+}
 
 export function createSiteModules(
   db: Database,
@@ -44,7 +85,9 @@ export function createSiteModules(
   )
   admin.get('/', async (c) => ok(c, await read()))
   admin.put('/', validate('json', body), async (c) => {
-    const data = c.req.valid('json')
+    const sent = c.req.valid('json')
+    const existing = await read()
+    const data = { ...existing, ...sent }
     await runInTransaction(db, async (tx) => {
       await tx
         .insert(siteSettings)

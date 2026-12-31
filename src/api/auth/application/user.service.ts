@@ -23,7 +23,11 @@ export function createUserService(repository: UserRepository, audit: AuditRecord
     },
 
     async create(
-      input: { email: string; password: string; displayName: string; role: Role },
+      input: { email: string; password: string; displayName: string; role: Role } & {
+        firstName?: string | null
+        lastName?: string | null
+        phone?: string | null
+      },
       actorId: string,
       requestId: string,
     ) {
@@ -34,6 +38,9 @@ export function createUserService(repository: UserRepository, audit: AuditRecord
           passwordHash: await Bun.password.hash(input.password, 'argon2id'),
           displayName: input.displayName,
           role: input.role,
+          ...(input.firstName !== undefined && { firstName: input.firstName }),
+          ...(input.lastName !== undefined && { lastName: input.lastName }),
+          ...(input.phone !== undefined && { phone: input.phone }),
         },
         (tx) => audit.record({ actorId, action: 'users.created', requestId }, tx),
       )
@@ -42,7 +49,14 @@ export function createUserService(repository: UserRepository, audit: AuditRecord
 
     async update(
       userId: string,
-      changes: { displayName?: string; role?: Role; active?: boolean },
+      changes: {
+        displayName?: string
+        role?: Role
+        active?: boolean
+        firstName?: string | null
+        lastName?: string | null
+        phone?: string | null
+      },
       actorId: string,
       requestId: string,
     ) {
@@ -62,8 +76,17 @@ export function createUserService(repository: UserRepository, audit: AuditRecord
       )
     },
 
-    async updateProfile(principal: Principal, displayName: string, requestId: string) {
-      return this.update(principal.userId, { displayName }, principal.userId, requestId)
+    async updateProfile(
+      actor: Principal,
+      changes: {
+        firstName?: string | null
+        lastName?: string | null
+        phone?: string | null
+        displayName?: string
+      },
+      requestId: string,
+    ) {
+      return this.update(actor.userId, changes, actor.userId, requestId)
     },
 
     async changePassword(

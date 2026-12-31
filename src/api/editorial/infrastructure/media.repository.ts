@@ -21,6 +21,15 @@ export function createMediaRepository(db: Database) {
       const rows = await db.select({ id: media.id }).from(media).where(inArray(media.id, ids))
       return rows.length
     },
+
+    async findMany(ids: string[]) {
+      if (ids.length === 0) return []
+      return db
+        .select()
+        .from(media)
+        .where(and(inArray(media.id, ids), eq(media.status, 'ready')))
+    },
+
     list(createdBy: string | undefined, limit: number, cursor: CursorKey | undefined) {
       return db
         .select()
@@ -56,6 +65,10 @@ export function createMediaRepository(db: Database) {
     },
     async setAlt(id: string, alt: string) {
       const [row] = await db.update(media).set({ alt }).where(eq(media.id, id)).returning()
+      return row
+    },
+    async update(id: string, values: Partial<typeof media.$inferInsert>) {
+      const [row] = await db.update(media).set(values).where(eq(media.id, id)).returning()
       return row
     },
     async remove(id: string) {

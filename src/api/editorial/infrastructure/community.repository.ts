@@ -55,14 +55,49 @@ export function createCommunityRepository(db: Database) {
     },
     listComments(status: CommentStatus, limit: number, cursor: CursorKey | undefined) {
       return db
-        .select()
+        .select({
+          id: comments.id,
+          contentId: comments.contentId,
+          contentTitle: content.title,
+          contentSlug: content.slug,
+          authorName: comments.authorName,
+          body: comments.body,
+          status: comments.status,
+          createdAt: comments.createdAt,
+        })
         .from(comments)
+        .innerJoin(content, eq(content.id, comments.contentId))
         .where(and(eq(comments.status, status), keysetCondition(comments, 'desc', cursor)))
         .orderBy(...keysetOrder(comments, 'desc'))
         .limit(limit + 1)
     },
     async setCommentStatus(tx: Transaction, id: string, status: CommentStatus) {
       const [row] = await tx.update(comments).set({ status }).where(eq(comments.id, id)).returning()
+      return row
+    },
+
+    async updateComment(
+      tx: Transaction,
+      id: string,
+      changes: { status?: CommentStatus; authorName?: string; body?: string },
+    ) {
+      const [row] = await tx.update(comments).set(changes).where(eq(comments.id, id)).returning()
+      return row
+    },
+
+    async contentExists(id: string) {
+      const [row] = await db.select({ id: content.id }).from(content).where(eq(content.id, id))
+      return row !== undefined
+    },
+
+    async insertApproved(
+      tx: Transaction,
+      values: { contentId: string; authorName: string; body: string },
+    ) {
+      const [row] = await tx
+        .insert(comments)
+        .values({ ...values, status: 'approved' })
+        .returning()
       return row
     },
     async deleteComment(tx: Transaction, id: string) {

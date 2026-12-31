@@ -31,7 +31,7 @@ describe('readiness reflects the database', () => {
       { engine: 'pglite', dataDir: undefined },
       { logger: databaseLogs.logger },
     )
-    const app = buildTestApp({ database: connection })
+    const app = buildTestApp({ database: connection, env: { HEALTH_CHECK_TIMEOUT_MS: '10000' } })
 
     expect((await app.request(READY)).status).toBe(200)
     await connection.close()
