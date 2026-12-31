@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, ilike, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
 
 import {
   type Database,
@@ -12,7 +12,7 @@ import type { CursorKey } from '@/common/pagination'
 import type { PostType } from '../domain/post-type'
 
 import { ratings } from './community.model'
-import { authors, content, contentTerms, terms } from './editorial.model'
+import { authors, content, contentTerms, media, terms } from './editorial.model'
 
 type ContentInsert = typeof content.$inferInsert
 type AuthorInsert = typeof authors.$inferInsert
@@ -26,6 +26,7 @@ const publicFields = {
   summary: content.summary,
   coverMediaId: content.coverMediaId,
   publishedAt: content.publishedAt,
+  contentAuthor: content.textAuthor,
   authorName: authors.name,
   authorSlug: authors.slug,
 }
@@ -48,6 +49,21 @@ export function createEditorialRepository(db: Database) {
         .from(contentTerms)
         .innerJoin(terms, eq(terms.id, contentTerms.termId))
         .where(and(eq(terms.kind, kind), eq(terms.slug, slug))),
+    )
+
+  const publishedWhere = (
+    authorId: string | undefined,
+    filter: { postType?: PostType; category?: string; tag?: string; search?: string[] },
+  ) =>
+    and(
+      eq(content.status, 'published'),
+      authorId ? eq(content.authorId, authorId) : undefined,
+      filter.postType ? eq(content.postType, filter.postType) : undefined,
+      filter.category ? hasTerm('category', filter.category) : undefined,
+      filter.tag ? hasTerm('tag', filter.tag) : undefined,
+      ...(filter.search ?? []).map((token) =>
+        ilike(content.searchText, `%${token.replace(/[\\%_]/g, '\\$&')}%`),
+      ),
     )
 
   return {
@@ -99,7 +115,7 @@ export function createEditorialRepository(db: Database) {
       return rows.map((row) => row.termId)
     },
 
-    findTermsFor(contentIds: string[]) {
+    async findTermsFor(contentIds: string[]) {
       if (contentIds.length === 0) return []
       return db
         .select({
@@ -118,6 +134,14 @@ export function createEditorialRepository(db: Database) {
     async findContent(id: string) {
       const [row] = await db.select().from(content).where(eq(content.id, id)).limit(1)
       return row
+    },
+
+    async findBodies(ids: string[]) {
+      if (ids.length === 0) return []
+      return db
+        .select({ id: content.id, body: content.body })
+        .from(content)
+        .where(and(inArray(content.id, ids), eq(content.status, 'published')))
     },
 
     listContent(
@@ -193,19 +217,7 @@ export function createEditorialRepository(db: Database) {
         .select(publicFields)
         .from(content)
         .innerJoin(authors, eq(authors.id, content.authorId))
-        .where(
-          and(
-            eq(content.status, 'published'),
-            authorId ? eq(content.authorId, authorId) : undefined,
-            filter.category ? hasTerm('category', filter.category) : undefined,
-            filter.tag ? hasTerm('tag', filter.tag) : undefined,
-            filter.postType ? eq(content.postType, filter.postType) : undefined,
-            ...(filter.search ?? []).map((token) =>
-              ilike(content.searchText, `%${token.replace(/[\\%_]/g, '\\$&')}%`),
-            ),
-            keysetCondition(order, 'desc', cursor),
-          ),
-        )
+        .where(and(publishedWhere(authorId, filter), keysetCondition(order, 'desc', cursor)))
         .orderBy(...keysetOrder(order, 'desc'))
         .limit(limit + 1)
     },
@@ -236,6 +248,35 @@ export function createEditorialRepository(db: Database) {
         .groupBy(content.postType)
     },
 
+    countByPostType(search: string[]) {
+      return db
+        .select({ postType: content.postType, count: sql<number>`count(*)`.mapWith(Number) })
+        .from(content)
+        .where(publishedWhere(undefined, { search }))
+        .groupBy(content.postType)
+    },
+
+    countByStatus(createdBy: string | undefined) {
+      return db
+        .select({ status: content.status, count: sql<number>`count(*)`.mapWith(Number) })
+        .from(content)
+        .where(createdBy ? eq(content.createdBy, createdBy) : undefined)
+        .groupBy(content.status)
+    },
+
+    async findRatingsFor(ids: string[]) {
+      if (ids.length === 0) return []
+      return db
+        .select({
+          contentId: ratings.contentId,
+          average: sql<number>`avg(${ratings.score})`.mapWith(Number),
+          count: sql<number>`count(*)`.mapWith(Number),
+        })
+        .from(ratings)
+        .where(inArray(ratings.contentId, ids))
+        .groupBy(ratings.contentId)
+    },
+
     async findPublished(slug: string) {
       const [row] = await db
         .select({ ...publicFields, body: content.body })
@@ -244,6 +285,36 @@ export function createEditorialRepository(db: Database) {
         .where(and(eq(content.slug, slug), eq(content.status, 'published')))
         .limit(1)
       return row
+    },
+
+    async isUsed(id: string, onlyPublished: boolean) {
+      const usedDirectly = async (mediaId: string) => {
+        const [portrait] = await db
+          .select({ id: authors.id })
+          .from(authors)
+          .where(eq(authors.portraitMediaId, mediaId))
+          .limit(1)
+        if (portrait) return true
+
+        const inBody = JSON.stringify({ blocks: [{ type: 'image', mediaId }] })
+        const [row] = await db
+          .select({ id: content.id })
+          .from(content)
+          .where(
+            and(
+              or(eq(content.coverMediaId, mediaId), sql`${content.body} @> ${inBody}::jsonb`),
+              onlyPublished ? eq(content.status, 'published') : undefined,
+            ),
+          )
+          .limit(1)
+        return row !== undefined
+      }
+
+      if (await usedDirectly(id)) return true
+      // A poster is in use when its video is.
+      const videos = await db.select({ id: media.id }).from(media).where(eq(media.posterId, id))
+      for (const video of videos) if (await usedDirectly(video.id)) return true
+      return false
     },
   }
 }

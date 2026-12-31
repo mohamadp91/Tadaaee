@@ -8,7 +8,6 @@ import { type Csrf, requirePermission } from '@/common/security'
 import type { EditorialService } from '../application/editorial.service'
 import { bodySchema, slugSchema } from '../domain/body'
 import { postTypeSchema } from '../domain/post-type'
-import { searchTokens } from '../domain/search-text'
 
 export interface Guards {
   readonly authenticate: MiddlewareHandler<AppEnv>
@@ -26,12 +25,17 @@ const draftShape = {
   postType: postTypeSchema,
   authorId: z.uuid(),
   coverMediaId: z.uuid().nullable().optional(),
+  textAuthor: z.string().trim().min(1).max(100).nullable().optional(),
+  seoTitle: z.string().trim().min(1).max(100).nullable().optional(),
+  seoDescription: z.string().trim().min(1).max(200).nullable().optional(),
 }
 const createBody = z.strictObject(draftShape)
 const updateBody = z
   .strictObject(draftShape)
   .partial()
   .extend({ version: z.number().int().min(1) })
+
+const q = z.string().trim().min(2).max(100)
 
 const authorShape = {
   slug: slugSchema,
@@ -56,6 +60,8 @@ export function createContentRoutes(service: EditorialService, { authenticate, c
   routes.get('/', validate('query', adminQuery), async (c) =>
     paginated(c, await service.list(c.var.auth, c.req.valid('query'))),
   )
+  routes.get('/counts', async (c) => ok(c, await service.statusCounts(c.var.auth)))
+
   routes.get('/:id', validate('param', idParam), async (c) =>
     ok(c, await service.get(c.var.auth, c.req.valid('param').id)),
   )
@@ -137,12 +143,17 @@ export function createPublicRoutes(service: EditorialService) {
   )
   routes.get(
     '/search',
-    validate('query', z.strictObject({ ...pageQueryShape, q: z.string().trim().min(2).max(100) })),
+    validate(
+      'query',
+      z.strictObject({ ...pageQueryShape, q, postType: postTypeSchema.optional() }),
+    ),
     async (c) => {
-      const { limit, cursor, q } = c.req.valid('query')
-      const search = searchTokens(q)
-      return paginated(c, await service.listPublished(limit, cursor, undefined, { search }))
+      const { limit, cursor, postType, ...query } = c.req.valid('query')
+      return paginated(c, await service.search(query.q, limit, cursor, postType))
     },
+  )
+  routes.get('/search/counts', validate('query', z.strictObject({ q })), async (c) =>
+    ok(c, await service.searchCounts(c.req.valid('query').q)),
   )
   routes.get('/post-types', async (c) => ok(c, await service.postTypeCounts()))
   routes.get(

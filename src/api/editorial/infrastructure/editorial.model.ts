@@ -24,6 +24,13 @@ export const media = pgTable('media', {
   storageKey: varchar({ length: 255 }).notNull().unique(),
   contentType: varchar({ length: 32 }).notNull(),
   size: integer().notNull(),
+  status: varchar({ length: 8 }).$type<'pending' | 'ready'>().notNull().default('ready'),
+  caption: varchar({ length: 500 }),
+  credit: varchar({ length: 200 }),
+  durationSec: integer(),
+  pages: integer(),
+  posterId: uuid(),
+  transcript: text(),
   alt: varchar({ length: 300 }).notNull().default(''),
   createdBy: uuid().notNull(),
   ...timestamps(),
@@ -68,6 +75,9 @@ export const content = pgTable(
     summary: varchar({ length: 500 }),
     body: jsonb().$type<Body>().notNull(),
     searchText: text().notNull().default(''),
+    textAuthor: varchar({ length: 100 }),
+    seoTitle: varchar({ length: 100 }),
+    seoDescription: varchar({ length: 200 }),
     coverMediaId: uuid().references(() => media.id, { onDelete: 'restrict' }),
     authorId: uuid()
       .notNull()

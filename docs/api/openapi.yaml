@@ -38,12 +38,15 @@ paths:
   /admin/profile:
     patch: { summary: Change own name }
     put: { summary: Change own password }
+    get: { summary: Read own profile }
   /admin/site-settings:
     get: { summary: Read settings }
     put: { summary: Replace settings }
   /admin/content:
     get: { summary: List content }
     post: { summary: Create a draft }
+  /admin/content/counts:
+    get: { summary: Content count for each status }
   /admin/content/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get: { summary: Read for editing }
@@ -68,15 +71,20 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     patch: { summary: Update an author }
   /admin/media:
-    get: { summary: List images }
+    get: { summary: List media, security: [] }
     post: { summary: Upload a JPEG or PNG or WebP image up to 5 MB }
   /admin/media/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
-    patch: { summary: Set alt text }
-    delete: { summary: Delete an unused image }
+    patch: { summary: Set media details }
+    delete: { summary: Delete unused media }
   /admin/media/{id}/file:
     parameters: [{ $ref: "#/components/parameters/id" }]
-    get: { summary: Preview an image }
+    get: { summary: Preview media }
+  /admin/media/uploads:
+    post: { summary: Start a direct upload of audio or video or PDF }
+  /admin/media/uploads/{id}/complete:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post: { summary: Verify a direct upload }
   /admin/categories:
     get: { summary: List categories }
     post: { summary: Create a category }
@@ -93,6 +101,7 @@ paths:
     delete: { summary: Delete a tag }
   /admin/comments:
     get: { summary: Moderation queue }
+    post: { summary: Add an approved comment }
   /admin/comments/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
     patch: { summary: Set comment status }
@@ -130,6 +139,8 @@ paths:
     put: { summary: Rate from 1 to 5, security: [] }
   /public/search:
     get: { summary: Persian search, security: [] }
+  /public/search/counts:
+    get: { summary: Search count, security: [] }
   /public/team:
     get: { summary: Team, security: [] }
   /public/authors/{slug}:

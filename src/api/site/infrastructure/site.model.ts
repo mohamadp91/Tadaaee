@@ -7,6 +7,17 @@ export interface SiteSettings {
   description: string
   about: string
   socialLinks: { platform: string; url: string }[]
+  hero?: { title: string; text: string; mediaId: string | null }
+  contact?: {
+    email?: string
+    phone?: string
+    telegram?: string
+    instagram?: string
+    eitaa?: string
+  }
+  defaultCovers?: Record<string, string>
+  seo?: { title: string; description: string }
+  weeklyQuote?: { text: string; attribution: string } | null
 }
 
 export const siteSettings = pgTable('site_settings', {

@@ -91,6 +91,18 @@ export function createLocalFileStorage(options: LocalFileStorageOptions): FileSt
 
     exists: (key) => guard(async () => (await head(key)) !== undefined),
 
+    readStart: (key, length) =>
+      guard(async () => {
+        const { data } = locate(key)
+        const file = Bun.file(data)
+        return (await file.exists()) ? file.slice(0, length).bytes() : undefined
+      }),
+
+    createUploadUrl: async (key) => {
+      assertSafeKey(key)
+      return undefined
+    },
+
     read: (key) =>
       guard(async () => {
         const { data } = locate(key)

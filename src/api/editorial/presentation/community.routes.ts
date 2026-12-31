@@ -76,16 +76,22 @@ export function createCommentModerationRoutes(service: CommunityService, guards:
       return paginated(c, await service.comments(query.status, query.limit, query.cursor))
     },
   )
+  routes.post('/', validate('json', commentBody.extend({ contentId: z.uuid() })), async (c) =>
+    created(c, await service.createByAdmin(c.var.auth, c.req.valid('json'), c.var.requestId)),
+  )
   routes.patch(
     '/:id',
     validate('param', idParam),
-    validate('json', z.strictObject({ status })),
+    validate(
+      'json',
+      commentBody
+        .partial()
+        .extend({ status: status.optional() })
+        .refine((body) => Object.keys(body).length > 0),
+    ),
     async (c) => {
       const { id } = c.req.valid('param')
-      return ok(
-        c,
-        await service.setStatus(c.var.auth, id, c.req.valid('json').status, c.var.requestId),
-      )
+      return ok(c, await service.update(c.var.auth, id, c.req.valid('json'), c.var.requestId))
     },
   )
   routes.delete('/:id', validate('param', idParam), async (c) => {

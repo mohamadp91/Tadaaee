@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { createAdmin } from '@/api'
-import { createLocalFileStorage } from '@/common/storage'
+import { createLocalFileStorage, type FileStorage } from '@/common/storage'
 
 import { openAppDatabase } from './app-database'
 import { buildTestApp } from './build-test-app'
@@ -11,7 +11,7 @@ import { buildTestApp } from './build-test-app'
 const ORIGIN = 'https://admin.example.com'
 const PASSWORD = 'correct-horse-battery'
 
-export async function startEditorialApp() {
+export async function startEditorialApp(configureStorage?: (storage: FileStorage) => FileStorage) {
   const database = await openAppDatabase({ engine: 'pglite', dataDir: undefined })
   const directory = await mkdtemp(join(tmpdir(), 'tadaee-test-'))
   await createAdmin(database.connection.db, {
@@ -19,9 +19,10 @@ export async function startEditorialApp() {
     password: PASSWORD,
     displayName: 'Admin',
   })
+  const local = createLocalFileStorage({ directory })
   const app = buildTestApp({
     database: database.connection,
-    storage: createLocalFileStorage({ directory }),
+    storage: configureStorage ? configureStorage(local) : local,
     env: { CORS_ALLOWED_ORIGINS: ORIGIN },
   })
 

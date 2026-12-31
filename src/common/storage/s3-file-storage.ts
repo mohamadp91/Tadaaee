@@ -81,9 +81,24 @@ export function createS3FileStorage({ config, logger }: S3FileStorageOptions): F
       }
     },
 
+    async readStart(key: string, length: number) {
+      assertSafeKey(key)
+      try {
+        return await remote(() => client.file(key).slice(0, length).bytes())
+      } catch (error) {
+        if (isNotFound((error as Error).cause)) return undefined
+        throw error
+      }
+    },
+
     async delete(key) {
       assertSafeKey(key)
       await remote(() => client.delete(key))
+    },
+
+    async createUploadUrl(key: string, contentType: string) {
+      assertSafeKey(key)
+      return client.file(key).presign({ method: 'PUT', expiresIn: 900, type: contentType })
     },
 
     async createDownloadUrl(key, options: DownloadUrlOptions = {}) {

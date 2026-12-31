@@ -1,1 +1,1 @@
-export { createSiteModules } from './site.module'
+export { createSiteModules, createSiteMediaLookup } from './site.module'

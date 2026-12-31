@@ -11,6 +11,9 @@ const publicFields = {
   id: users.id,
   email: users.email,
   displayName: users.displayName,
+  firstName: users.firstName,
+  lastName: users.lastName,
+  phone: users.phone,
   role: users.role,
   active: users.active,
   createdAt: users.createdAt,
@@ -38,7 +41,11 @@ export function createUserRepository(db: Database) {
     },
 
     async create(
-      input: { email: string; passwordHash: string; displayName: string; role: Role },
+      input: { email: string; passwordHash: string; displayName: string; role: Role } & {
+        firstName?: string | null
+        lastName?: string | null
+        phone?: string | null
+      },
       after: AfterWrite,
     ) {
       return runInTransaction(db, async (tx) => {
@@ -50,7 +57,11 @@ export function createUserRepository(db: Database) {
 
     async update(
       userId: string,
-      changes: { displayName?: string; role?: Role; active?: boolean },
+      changes: { displayName?: string; role?: Role; active?: boolean } & {
+        firstName?: string | null
+        lastName?: string | null
+        phone?: string | null
+      },
       after: AfterWrite,
     ) {
       return runInTransaction(db, async (tx) => {

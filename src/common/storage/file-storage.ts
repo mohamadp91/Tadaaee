@@ -19,6 +19,9 @@ export interface FileStorage {
   head(key: string): Promise<StoredObject | undefined>
   exists(key: string): Promise<boolean>
   read(key: string): Promise<Uint8Array | undefined>
+  readStart(key: string, length: number): Promise<Uint8Array | undefined>
+  /** Undefined when the adapter can't accept direct uploads. */
+  createUploadUrl(key: string, contentType: string): Promise<string | undefined>
   delete(key: string): Promise<void>
   createDownloadUrl(key: string, options?: DownloadUrlOptions): Promise<string | undefined>
   close(): Promise<void>
